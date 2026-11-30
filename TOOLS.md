@@ -11,9 +11,9 @@ validated before install.
 | tool | kind | status (30 Nov 2026) |
 |---|---|---|
 | gen_not1 (V1 to V4) | agent: proof generator | V4 installed; its family is now rested by the desk |
-| gen_rep (R1, R2) | agent: proof generator | R2 installed 29 Nov; R1 never used |
+| gen_rep (R1 to R3) | agent: proof generator | R3 installed 29 Nov; R1 never used |
 | two_lit_synth | agent: exact synthesis | installed |
-| exactmin | host: exact synthesis | used by the supervising session; not installed for agents |
+| exactmin | agent: exact synthesis | installed with gen_rep R3, for value steps |
 | pick-time generator | wrapper: work selection | live |
 | spiral guard (watchdog + judge) | wrapper: supervision | watchdog live; judge in log-only mode |
 | pnp-push, PR broker, pnp-not.sh | agent + host: submission | live |
@@ -43,7 +43,7 @@ validated before install.
   it; V4 made it true by serialising checks). V4's own GO line (N <= 2M) bounded memory but ignored
   the official 20-minute limit; we kept N <= 1.0M.
 
-### gen_rep: side-table and "one-a-side" rows (R1, R2)
+### gen_rep: side-table and "one-a-side" rows (R1 to R3)
 - **Rows:** "Side-five/six table K: an AND/OR (or AND/OR/NOT) circuit of at most s gates, right on
   one row and one column", the "one-a-side promise" bipartite rows, their negations and refute twins.
 - **Lower bounds** ("no circuit of at most s"): restrict the table to the cheapest core the search
@@ -66,6 +66,14 @@ validated before install.
   6x6 at 14, lower bounds with NOT gates, and tables larger than 8x8 (refused at once, exit 3).
 - **Output:** generated files compile without warnings; split plans use a small wrapper definition
   plus a one-line theorem per check.
+- **R3 additions:** lower bounds with NOT gates, through a second engine carved from merged
+  L_meta_75642 (Ming-Chih Kao, PR #76833) plus lemmas that split it into several kernel checks.
+  About 30 ms and 3.8 MB per state, some 20x the AND/OR engine, so it closes bounds about two below
+  the least size on a 5x5 table (the 8-gate least sizes of the L-meta-69931 and L-meta-70084 tables:
+  none of at most 7 proved in about 17 CPU-s); L-meta-71683's own bound of 11 is out of reach. No
+  restriction savings exist for NOT rows: a NOT rebuilds a dropped input under the promise. False
+  witness rows now answer in under a second (L-meta-73473: 0.1 s, from 126 s), and statements with
+  conditions it cannot prove are refused (exit 4) instead of producing a file that fails to check.
 - **Official-time estimate:** 90 s floor (the checker step of 40 sampled runs) + 2.5x the local CPU
   time. The slope rests on one measured file, the hand-built L-meta-80517 file (not gen_rep's
   output): the official checker took 238 s for it, against 84 s locally. R1 assumed 4x on the
@@ -95,8 +103,11 @@ validated before install.
 ### exactmin: exact minimum circuit size on a care set
 - Exact minimum fan-in-two AND/OR (or AND/OR/NOT) circuit for a partially specified function, up to
   16 inputs and 64 care points, by search over a canonical gate order with no duplicate or constant
-  wires and an all-gates-used bound. It runs on a host, for the supervising session's own checks. Its
-  answers are evidence for a release; they are not Lean proofs.
+  wires and an all-gates-used bound. Installed with gen_rep R3 (built in each VM; the installer
+  refuses on any compiler output or a wrong known answer). Validation: 450 random trials agree with
+  the unpruned search; exactly 10 for the five-input value row L-meta-71275 in 18 min. On 10-input
+  side tables it stalls near 7-8 gates, so gen_rep does not call it. Its answers are evidence, not
+  Lean proofs; `--exact K` alone can mislead, and it has no constant gates.
 
 ## 2. Work selection
 
