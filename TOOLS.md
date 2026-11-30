@@ -11,7 +11,7 @@ validated before install.
 | tool | kind | status (30 Nov 2026) |
 |---|---|---|
 | gen_not1 (V1 to V4) | agent: proof generator | V4 installed; its family is now rested by the desk |
-| gen_rep (R1, R2) | agent: proof generator | R2 validated, not yet installed |
+| gen_rep (R1, R2) | agent: proof generator | R2 installed 29 Nov; R1 never used |
 | two_lit_synth | agent: exact synthesis | installed |
 | exactmin | host: exact synthesis | used by the supervising session; not installed for agents |
 | pick-time generator | wrapper: work selection | live |
