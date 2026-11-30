@@ -204,8 +204,8 @@ validated before install.
 - **outbox (host, since 30 Nov):** copies the file out and treats it as untrusted bytes (never
   compiled or evaluated): name shape, at most 512 KiB, sha256, UTF-8, no `sorry`, not already on
   main. It then builds the one-file commit itself, pushes the branch with Liz's credentials and
-  opens the upstream PR. The VM no longer needs a GitHub write token. Next: a read-only GitHub
-  proxy, so it needs no token at all.
+  opens the upstream PR. The VM's GitHub token is cut to read-only (no permissions: public reads at
+  the authenticated rate limit).
 - **PR broker (host):** the older path, kept while the change settles: opens upstream PRs only for
   fork branches named for a unit that add exactly one proof file of an allowed shape (L_, R_ or V_
   forms, at most 512 KiB). No LLM; nothing from the VM is interpreted.
