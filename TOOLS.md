@@ -51,8 +51,9 @@ validated before install.
   input), run the separating-pair search on the core (engine of merged L_meta_25633 / L_meta_60461,
   Ming-Chih Kao), and emit it as kernel checks. This automates the recipe our agents used by hand for
   L-meta-68541 (#73532), L-meta-64165 (#73837) and L-meta-80517 (#83092): those took 30 to 65 agent
-  minutes; gen_rep picks the core in 10 to 45 seconds, and for L-meta-80517 found a smaller core
-  that checks in 13 s instead of 84 s.
+  minutes; gen_rep picks the core in 10 to 45 seconds. For L-meta-80517 it found a smaller core:
+  its file checks in 9 s wall (16 CPU-s) on a quiet lily, against 84 s wall (about 86 CPU-s) for
+  the hand-built file.
 - **Witnesses** ("has a circuit of at most s"): plain constructions (biclique covers of the edges or
   non-edges, shared ORs, NOT forms), then SAT, then local improvement (free a few gates, ask SAT for
   one fewer), emitted as a `decide +kernel` witness. Of 58 sampled merged rows the constructions
@@ -60,17 +61,24 @@ validated before install.
 - **Exit codes:** 0 GO (file written); 2 the statement is FALSE (prove the other side); 3 out of
   reach (release); 4 unsupported shape. Nothing is written unless the exit code is 0.
 - **Reach:** decided by the slack, bound minus needed inputs plus one. Slack 2 is routine (13 gates
-  on 6x6); slack 3 works where a 4x4 core carries it (5x5 at 12). Lower bounds with NOT gates are not
-  handled. Tables larger than 8x8 are refused at once (exit 3).
+  on 6x6). Slack 3 rests on one test row (5x5 at 12, merged L-meta-65215, test only): it passes
+  locally in 249 CPU-s and is estimated at 749 s official, but has not been on a runner. Still out:
+  6x6 at 14, lower bounds with NOT gates, and tables larger than 8x8 (refused at once, exit 3).
 - **Output:** generated files compile without warnings; split plans use a small wrapper definition
   plus a one-line theorem per check.
 - **Official-time estimate:** 90 s floor (the checker step of 40 sampled runs) + 2.5x the local CPU
-  time. The slope rests on one measured file: the official checker took 238 s for L-meta-80517,
-  which checked in 84 s locally. R1 assumed 4x, which wrongly ruled out slack 3.
-- **Mistakes on the way, caught in review:** R1 wrote the proof file even on a no-go, at the path
-  an agent would push from; it gave "the statement is false" and "too heavy" the same exit code; and
-  it silently used only the first 128 separating pairs of a core (one full 6x6 core took over 60,000
-  states that way, and 605 with all 243 pairs).
+  time. The slope rests on one measured file, the hand-built L-meta-80517 file (not gen_rep's
+  output): the official checker took 238 s for it, against 84 s locally. R1 assumed 4x on the
+  search time, which put slack 3 over the line; the one measured file suggests that was too
+  pessimistic. The first slack-3 file submitted will be measured.
+- **Mistakes on the way, caught in review (R1 should not be used):** R1 wrote the proof file even
+  on a no-go, at the path an agent would push from; it gave "the statement is false" and "too heavy"
+  the same exit code; it hung until the caller's timeout on tables larger than 8x8; its SAT solver
+  swallowed the caller's stdin, which silently dropped rows from its own witness sample (its "19 of
+  32" was really 19 of the 25 that got an answer); and it used only the first 128 separating pairs of
+  a core. That last one changed no outcome on the rows tested (gen_rep picks small cores), but
+  matters where only a large core works: the full 6x6 core of L-meta-67825 took over 60,000 states
+  with 128 pairs and 605 with all 243.
 
 ### two_lit_synth: the two-literal circuit units
 - **Rows:** "the two-lit function of the graph H on 6 points with mask M ... at most K gates".
