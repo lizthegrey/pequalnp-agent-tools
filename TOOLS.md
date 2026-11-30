@@ -55,13 +55,15 @@ validated before install.
   that checks in 13 s instead of 84 s.
 - **Witnesses** ("has a circuit of at most s"): plain constructions (biclique covers of the edges or
   non-edges, shared ORs, NOT forms), then SAT, then local improvement (free a few gates, ask SAT for
-  one fewer), emitted as a `decide +kernel` witness. On 53 sampled merged rows the constructions
-  miss, SAT found 36 in 90 s and improvement 7 more.
+  one fewer), emitted as a `decide +kernel` witness. Of 58 sampled merged rows the constructions
+  miss, plain SAT found 40 and local improvement 7 of the other 18.
 - **Exit codes:** 0 GO (file written); 2 the statement is FALSE (prove the other side); 3 out of
   reach (release); 4 unsupported shape. Nothing is written unless the exit code is 0.
 - **Reach:** decided by the slack, bound minus needed inputs plus one. Slack 2 is routine (13 gates
   on 6x6); slack 3 works where a 4x4 core carries it (5x5 at 12). Lower bounds with NOT gates are not
-  handled.
+  handled. Tables larger than 8x8 are refused at once (exit 3).
+- **Output:** generated files compile without warnings; split plans use a small wrapper definition
+  plus a one-line theorem per check.
 - **Official-time estimate:** 90 s floor (the checker step of 40 sampled runs) + 2.5x the local CPU
   time. The slope rests on one measured file: the official checker took 238 s for L-meta-80517,
   which checked in 84 s locally. R1 assumed 4x, which wrongly ruled out slack 3.
