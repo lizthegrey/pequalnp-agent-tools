@@ -63,14 +63,17 @@ validated before install.
 - **Reach:** decided by the slack, bound minus needed inputs plus one. Slack 2 is routine (13 gates
   on 6x6). Slack 3 rests on one test row (5x5 at 12, merged L-meta-65215, test only): it passes
   locally in 249 CPU-s and is estimated at 749 s official, but has not been on a runner. Still out:
-  6x6 at 14, lower bounds with NOT gates, and tables larger than 8x8 (refused at once, exit 3).
+  6x6 at 14, and tables larger than 8x8 (refused at once, exit 3).
 - **Output:** generated files compile without warnings; split plans use a small wrapper definition
   plus a one-line theorem per check.
 - **R3 additions:** lower bounds with NOT gates, through a second engine carved from merged
   L_meta_75642 (Ming-Chih Kao, PR #76833) plus lemmas that split it into several kernel checks.
-  About 30 ms and 3.8 MB per state, some 20x the AND/OR engine, so it closes bounds about two below
-  the least size on a 5x5 table (the 8-gate least sizes of the L-meta-69931 and L-meta-70084 tables:
-  none of at most 7 proved in about 17 CPU-s); L-meta-71683's own bound of 11 is out of reach. No
+  About 30 ms and 3.8 MB per state, some 20x the AND/OR engine. Its reach is set by the bound
+  against the table size, not by distance to the true minimum: bounds up to 9 on 5x5 tables (64 of
+  the 65 merged rows at bound 9 are under the GO line, median about 3,800 states) and up to 8 on 4x4
+  (1,100 to 2,400 states). So it proves "none of at most 7" for the L-meta-69931 and L-meta-70084
+  tables, one below their least size of 8, in about 17 CPU-s; on L-meta-71683's table it stops at 9
+  (bound 10: 12,454 states, over the line), and the unit's own bound of 11 is out of reach. No
   restriction savings exist for NOT rows: a NOT rebuilds a dropped input under the promise. False
   witness rows now answer in under a second (L-meta-73473: 0.1 s, from 126 s), and statements with
   conditions it cannot prove are refused (exit 4) instead of producing a file that fails to check.
