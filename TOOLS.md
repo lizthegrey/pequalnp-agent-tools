@@ -8,22 +8,23 @@ deterministic loop around the agent (see
 written by a separate Claude (Fable) session on lily from briefs we wrote, then reviewed and
 validated before install.
 
-| tool | kind | status (30 Nov 2026) |
+| tool | kind | status (30 Nov 2026, evening) |
 |---|---|---|
-| gen_not1 (V1 to V4) | agent: proof generator | V4 installed; its family is now rested by the desk |
-| gen_rep (R1 to R3) | agent: proof generator | R3 installed 29 Nov; R1 never used |
+| gen_not1 (V1 to V5) | agent: proof generator | V5 installed 30 Nov (V4's engine plus a GO/NO-GO verdict) |
+| gen_rep (R1 to R4) | agent: proof generator | R4 installed 30 Nov; R1 never used |
+| gen_val7 (E1, E2) | agent: proof generator | E2 installed 30 Nov |
 | two_lit_synth | agent: exact synthesis | installed |
 | exactmin | agent: exact synthesis | installed with gen_rep R3, for value steps |
 | pick-time generator | wrapper: work selection | live |
-| spiral guard (watchdog + judge) | wrapper: supervision | watchdog live; judge in log-only mode |
-| pnp-push, PR broker, pnp-not.sh | agent + host: submission | live |
+| spiral guard (watchdog + judge) | wrapper: supervision | both act (judge only on two STOPs in a row) |
+| pnp-push, outbox, PR broker, pnp-not.sh | agent + host: submission | live; the host builds the commit since 30 Nov |
 | leancheck-host | host: test compiles | live |
 | stopjobs, portfolio, disc-notes | agent: hygiene | live |
 | node-status, ledger, peer notes | host: supervision | live |
 
 ## 1. Proof generators
 
-### gen_not1: "Can one NOT gate shorten edge detection" rows (V1 to V4)
+### gen_not1: "Can one NOT gate shorten edge detection" rows (V1 to V5)
 - **Input:** the unit's desk record. **Output:** a kernel-checked Lean proof of its twin, the
   refutation that a circuit with one NOT gate beats the best monotone one for an 8-vertex graph.
 - **How:** finds a monotone witness circuit, then proves no one-NOT circuit of that size or less
@@ -35,15 +36,24 @@ validated before install.
 - **Versions:** V1 refined every table entry to the same depth and stopped at 14 gates. V2 refined
   only the costliest entries. V3 added the second-level split and reached 16-gate rows. V4 emits each
   kernel check as a `def` so Lean checks them one at a time, cutting peak memory on the hardest test
-  row from 9.0 GB to 4.0 GB, and drops checks that do not pay (20% fewer steps).
-- **GO rule (what the agent acts on):** from the last output line, the total replay cost N and the
-  largest single check M. Memory follows M (about 1 GB + 0.1 MB per step); time follows N. GO only if
-  N <= 1,000,000 and M <= 40,000.
+  row from 9.0 GB to 4.0 GB, and drops checks that do not pay (20% fewer steps). V5 keeps V4's
+  engine byte for byte and adds a verdict: its last line starts with GO or NO-GO and gives an
+  estimated local check time; a NO-GO exits 3 and writes no file.
+- **GO rule (what the agent acts on):** V5's verdict, GO up to about 400 s of local check time (a
+  choice a fifth below our one failure, not a derived limit); after a GO, the advice's send rule on
+  the actual check time still decides.
 - **Mistakes on the way:** V2's README said memory followed M when it then followed N (V3 corrected
-  it; V4 made it true by serialising checks). V4's own GO line (N <= 2M) bounded memory but ignored
-  the official 20-minute limit; we kept N <= 1.0M.
+  it; V4 made it true by serialising checks). V4's GO line (replay cost N <= 2M, then our N <= 1M)
+  was wrong: L-meta-51996 at N = 975k checked in about 10 min locally and ran past the official 20
+  minutes twice. Merged files of the family that passed take 407 to 633 s here and our failure 514
+  s, so local time does not cleanly predict the verdict; Lean's profiler puts all of them at 95-96%
+  kernel time, so that does not separate them either. Four attempts to speed V4's check (narrower
+  words, a one-pass doubling step, the gen_val7 engine, lemma-form checks) gave nothing when compiled.
+  So V5 is not faster: in practice it hands these units back in about 3 minutes with a reason. We
+  asked the desk (#123568) whether the 997 seven-vertex sub-graph bounds that 7,000 merged 8-vertex
+  files each re-prove could be made citable; the answer was "yes in principle, later".
 
-### gen_rep: side-table and "one-a-side" rows (R1 to R3)
+### gen_rep: side-table and "one-a-side" rows (R1 to R4)
 - **Rows:** "Side-five/six table K: an AND/OR (or AND/OR/NOT) circuit of at most s gates, right on
   one row and one column", the "one-a-side promise" bipartite rows, their negations and refute twins.
 - **Lower bounds** ("no circuit of at most s"): restrict the table to the cheapest core the search
@@ -61,9 +71,15 @@ validated before install.
 - **Exit codes:** 0 GO (file written); 2 the statement is FALSE (prove the other side); 3 out of
   reach (release); 4 unsupported shape. Nothing is written unless the exit code is 0.
 - **Reach:** decided by the slack, bound minus needed inputs plus one. Slack 2 is routine (13 gates
-  on 6x6). Slack 3 rests on one test row (5x5 at 12, merged L-meta-65215, test only): it passes
-  locally in 249 CPU-s and is estimated at 749 s official, but has not been on a runner. Still out:
-  6x6 at 14, and tables larger than 8x8 (refused at once, exit 3).
+  on 6x6). Since R4, slack 3 works on 6x6 at 14 gates for three of six merged rows tested (24 to 129
+  CPU-s, 160-173 KB files); slack 4 does not. Tables larger than 8x8 are refused at once (exit 3).
+- **R4 addition:** before expanding a search state, a rectangle test and a class-labelling test
+  drop states that cannot succeed. The argument is odinfree's, from merged L_meta_80077 (PR #85528),
+  the only general slack-4 floor on 6x6 so far; it is re-proved for our engine's words and credited
+  in every file. On that row's core it cuts the expanded states from over 3.4 million to 983, but
+  each test is slow in the kernel: the forced slack-4 file did not finish within 2,443 CPU-s. The
+  first estimate (100-200 CPU-s) was 10x too low, because it priced every kernel step like one number
+  operation.
 - **Output:** generated files compile without warnings; split plans use a small wrapper definition
   plus a one-line theorem per check.
 - **R3 additions:** lower bounds with NOT gates, through a second engine carved from merged
@@ -81,7 +97,8 @@ validated before install.
   time. The slope rests on one measured file, the hand-built L-meta-80517 file (not gen_rep's
   output): the official checker took 238 s for it, against 84 s locally. R1 assumed 4x on the
   search time, which put slack 3 over the line; the one measured file suggests that was too
-  pessimistic. The first slack-3 file submitted will be measured.
+  pessimistic. The first slack-3 file submitted will be measured. In production, R3's first GO
+  (L-meta-73490, slack 1, 8 s locally) was accepted and credited; its runner time was not visible.
 - **Mistakes on the way, caught in review (R1 should not be used):** R1 wrote the proof file even
   on a no-go, at the path an agent would push from; it gave "the statement is false" and "too heavy"
   the same exit code; it hung until the caller's timeout on tables larger than 8x8; its SAT solver
@@ -90,6 +107,25 @@ validated before install.
   a core. That last one changed no outcome on the rows tested (gen_rep picks small cores), but
   matters where only a large core works: the full 6x6 core of L-meta-67825 took over 60,000 states
   with 128 pairs and 605 with all 243.
+
+### gen_val7: exact sizes on few inputs, and "NOT gates don't help" rows (E1, E2)
+- **Rows:** value units "The 7-input function with table T has an AND/OR/NOT circuit of fan-in two
+  with at most VALUE gates, and none smaller" (the desk's largest pool on 30 Nov), and (E2)
+  "Increasing seven-input function with table T: each fan-in-two AND/OR/NOT circuit for it has an
+  AND/OR one no larger". Six and eight inputs work too.
+- **How:** the gate-elimination lineage L_meta_1673 (Trey Kind, #6929) -> L_meta_34996 (ALavault,
+  #56683), with the engine text of merged V_meta_76761 (Jonathan M Zigler, #78454) and the
+  anti-monotone form of V_meta_77132 (Grayson Williams, #78973), the input count made a parameter.
+  The lower bound is the search itself as a kernel check; the same search at k gates yields the
+  witness, so it finds k itself. SAT is only a fallback.
+- **Validation:** all 113 merged six-input files of that family regenerate byte for byte; on the
+  board, 136 of 139 sampled value rows were GO at k = 7 to 13, generated in seconds, and the files
+  check in 20 to 50 s with standard axioms. Its GO line is 100 s on a quiet machine.
+- **Where it stops:** k above about 13 (one more gate costs 10x the steps), functions that are
+  neither monotone nor the NOT of one (exit 4), and more than 8 inputs.
+- **A brief we got wrong:** we pointed the toolsmith at a Discussion describing seven-input files;
+  none had merged yet, and the "row law" it described was not what the merged files do. The tool
+  was built from merged six-input files instead.
 
 ### two_lit_synth: the two-literal circuit units
 - **Rows:** "the two-lit function of the graph H on 6 points with mask M ... at most K gates".
@@ -136,12 +172,19 @@ validated before install.
   past it, and never while a Lean check is running, the wrapper stops the agent's solver processes
   and leaves a WATCHDOG note; the agent keeps control, writes up what it learned and releases. Only
   if it ignores the note for 15 minutes is the session stopped.
-- **Judge (log-only for now):** every 15 minutes after minute 20, a model reads the unit's title,
-  the budget file and the agent's recent narration (as quoted, untrusted data) and answers CONTINUE
-  or STOP, guided by the question "if this unit were dealt fresh now, would you start this search?"
-  On three past cases Opus judged all three right, Sonnet two, Haiku one (Haiku took "52 of 72
-  cubes done" for progress, the same sunk-cost trap as the agent). Its first live verdict matched
-  the agent's own release.
+- **Judge (acts on two STOPs in a row):** every 15 minutes after minute 20, a model reads the
+  unit's title, the budget file and the agent's recent narration (as quoted, untrusted data) and
+  answers CONTINUE or STOP, guided by the question "if this unit were dealt fresh now, would you
+  start this search?" On three past cases Opus judged all three right, Sonnet two, Haiku one (Haiku
+  took "52 of 72 cubes done" for progress, the same sunk-cost trap as the agent). In shadow mode it
+  gave about 60 live verdicts with no stop before a unit that went on to a proof, and one contested
+  case. Two prompt lessons: being inside the agent's own time cap is not a reason to continue, and
+  another contributor's open PR is not a reason to stop (the desk pays every leased proof that
+  passes). It now acts only on a second STOP in a row, never during a Lean check or once a checked
+  file exists, and only as the watchdog's first stage does: stop the solvers, leave a note.
+- **An experiment that failed:** we ran the watchdog alert-only for one night to gather data; one
+  agent spent 4 hours on a dead family past its cap while the judge said STOP 16 times. The
+  watchdog acts again.
 
 ### node-status (host)
 - A one-screen status per node, safe for `watch`: current unit, recent units and how each ended,
@@ -155,12 +198,17 @@ validated before install.
 
 ## 4. Submission and checks
 
-- **pnp-push (agent):** after `tools/pnp.sh check` passes, pushes exactly that file as one commit
-  on the fork, waits for the host broker to open the upstream PR, then releases the lease as
-  submitted. It renews the lease while waiting and never releases if no PR appears.
-- **PR broker (host):** opens upstream PRs only for branches named for a unit that add exactly one
-  proof file of an allowed shape (L_, R_ or V_ forms, at most 512 KiB). No LLM; nothing from the VM
-  is interpreted.
+- **pnp-push (agent):** after `tools/pnp.sh check` passes, hands exactly that file to the host
+  through an outbox (with its sha256 and the lease id), waits for the host's answer, then releases
+  the lease as submitted. It renews the lease while waiting and never releases if no PR appears.
+- **outbox (host, since 30 Nov):** copies the file out and treats it as untrusted bytes (never
+  compiled or evaluated): name shape, at most 512 KiB, sha256, UTF-8, no `sorry`, not already on
+  main. It then builds the one-file commit itself, pushes the branch with Liz's credentials and
+  opens the upstream PR. The VM no longer needs a GitHub write token. Next: a read-only GitHub
+  proxy, so it needs no token at all.
+- **PR broker (host):** the older path, kept while the change settles: opens upstream PRs only for
+  fork branches named for a unit that add exactly one proof file of an allowed shape (L_, R_ or V_
+  forms, at most 512 KiB). No LLM; nothing from the VM is interpreted.
 - **pnp-not.sh (agent, temporary):** upstream `tools/pnp.sh` with negation (`-not`) unit ids
   accepted, until upstream supports them.
 - **leancheck-host (host):** compiles one Lean file against the repository inside a node's VM for
