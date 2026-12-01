@@ -13,7 +13,7 @@ validated before install.
 | gen_not1 (V1 to V5) | agent: proof generator | V5 installed 30 Nov (V4's engine plus a GO/NO-GO verdict) |
 | gen_rep (R1 to R5) | agent: proof generator | R5 installed 1 Dec (credit comment below the import); R1 never used |
 | gen_val7 (E1 to E3) | agent: proof generator | E3 installed 1 Dec (adds six-input "NOT gates save nothing" rows) |
-| gen_floor (F1 to F4) | agent: proof generator | F4 installed 1 Dec (F3's engines, corrected costs) |
+| gen_floor (F1 to F5) | agent: proof generator | F5 installed 1 Dec: a proven faster step for rows with NOT at K = 10 (our own proof text) |
 | certgen (U1) | agent: one front door to the generators | installed 1 Dec, with a two-lit witness writer; advice v29 and the fast path call it |
 | two_lit_synth | agent: exact synthesis | installed |
 | exactmin | agent: exact synthesis | installed with gen_rep R3, for value steps |
@@ -157,6 +157,12 @@ validated before install.
   up to twice that in memory, so a few rows would have been told GO and then run out of memory in the
   agent's check. F4 uses measured rates and smaller checks; no output changes, no new reach. Sampling
   more pairs (all instead of 63) brought no known NO-GO row into reach, so it stays off.
+- **F5 (our own proof text):** the NOT engine's search step, restructured (cheap cut tests first, a cheap
+  necessary condition in front of the end-game test), is about twice as fast and 2.3 times lighter in the
+  kernel. It is proven equal to the engine's step (stepF3_eq) and its search to the engine's search (nopt3_eq):
+  835 lines, standard axioms, in every file it writes. It is used only where F4 is out of reach on cost, so all
+  earlier output is byte for byte. Two K = 10 rows with NOT came into reach (308 s and 451 s checks); a third
+  compiles when forced but is still priced out by an honest memory estimate.
 - **Backsolve:** run over all 497 units our agents had ever held: 28 GO, but almost all were already
   withdrawn or claimed by others; contributors list opposites in batches of up to 200, first come by
   post time, so a refutation is worth asking for only if nobody listed the unit first.
