@@ -14,7 +14,8 @@ validated before install.
 | gen_rep (R1 to R5) | agent: proof generator | R5 installed 1 Dec (credit comment below the import); R1 never used |
 | gen_val7 (E1 to E3) | agent: proof generator | E3 installed 1 Dec (adds six-input "NOT gates save nothing" rows) |
 | gen_floor (F1 to F5) | agent: proof generator | F5 installed 1 Dec: a proven faster step for rows with NOT at K = 10 (our own proof text) |
-| certgen (U1) | agent: one front door to the generators | installed 1 Dec, with a two-lit witness writer; advice v29 and the fast path call it |
+| certgen (U1.1) | agent: one front door to the generators | installed 1 Dec, with a two-lit witness writer and a tensor route; advice and the fast path call it |
+| gen_tensor (W1) | agent: proof generator | installed 1 Dec, before any tensor unit was posted |
 | two_lit_synth | agent: exact synthesis | installed |
 | exactmin | agent: exact synthesis | installed with gen_rep R3, for value steps |
 | pick-time generator | wrapper: work selection | live |
@@ -166,6 +167,20 @@ validated before install.
 - **Backsolve:** run over all 497 units our agents had ever held: 28 GO, but almost all were already
   withdrawn or claimed by others; contributors list opposites in batches of up to 200, first come by
   post time, so a refutation is worth asking for only if nobody listed the unit first.
+
+### gen_tensor: tensor rank witnesses (W1)
+- **Rows:** "the tensor T has rank at most r over ZMod p" for a table of entries or for the n by n matrix-product
+  tensor (`PEqualNP.TensorRank`, added to the repository on 30 Nov with no unit using it yet). Built ahead of the
+  units on purpose: the desk mints units from new definitions, and the first day of a family is the one that pays.
+- **How:** known schemes first (Strassen for 2 by 2, Strassen inside Strassen for 4 by 4, a fiber scheme for any
+  n), then SAT over GF(2) with cryptominisat, a flip walk over GF(p), and sign lifting for the integers. The 23-term
+  3 by 3 scheme is one the tool found itself rather than one typed from memory, and it is re-checked on all 729
+  entries every time it is used. The Lean file lists the terms and checks the sum with `decide +kernel`, split into
+  slices when large so memory stays that of one slice.
+- **Validation:** 2 by 2 at rank 7 and 3 by 3 at rank 23 over ZMod 2, 3 and the integers, 4 by 4 at 49, 5 by 5 at
+  125 (278 s, 3.2 GB), and random small tables, all compiled with standard axioms.
+- **Where it stops:** below the known schemes (3 by 3 under 23, 4 by 4 under 49) the search is luck, and lower
+  bounds are not attempted. A failed search never claims the rank is higher.
 
 ### two_lit_synth: the two-literal circuit units
 - **Rows:** "the two-lit function of the graph H on 6 points with mask M ... at most K gates".
