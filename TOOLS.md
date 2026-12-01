@@ -17,7 +17,7 @@ validated before install.
 | exactmin | agent: exact synthesis | installed with gen_rep R3, for value steps |
 | pick-time generator | wrapper: work selection | live |
 | spiral guard (watchdog + judge) | wrapper: supervision | both act (judge only on two STOPs in a row) |
-| pnp-push, outbox, PR broker, pnp-not.sh | agent + host: submission | live; the host builds the commit since 30 Nov |
+| pnp-push, outbox, mirror, GitHub read proxy, PR broker, pnp-not.sh | agent + host: submission | live; no GitHub token in the VM since 30 Nov |
 | leancheck-host | host: test compiles | live |
 | stopjobs, portfolio, disc-notes | agent: hygiene | live |
 | node-status, ledger, peer notes | host: supervision | live |
@@ -204,9 +204,17 @@ validated before install.
 - **outbox (host, since 30 Nov):** copies the file out and treats it as untrusted bytes (never
   compiled or evaluated): name shape, at most 512 KiB, sha256, UTF-8, no `sorry`, not already on
   main. It then builds the one-file commit itself, pushes the branch with Liz's credentials and
-  opens the upstream PR. The VM no longer uses its GitHub write token; once the first live submission
-  has gone through this path, the token is cut to read-only (no permissions: public reads at the
-  authenticated rate limit).
+  opens the upstream PR. Tested end to end on both machines with the host in a dry-run mode before
+  going live.
+- **upstream mirror + git daemon (host, since 30 Nov):** a mirror of upstream `main`, refreshed
+  every two minutes and repacked with a bitmap index, served read-only on the VM bridge. The VM's
+  `upstream` remote points there; it reaches no GitHub host for git.
+- **GitHub API read proxy (host, since 30 Nov):** part of the same host proxy that adds the model
+  API key. `gh` in the VM sends plain HTTP through a Unix socket and a relay; requests for
+  api.github.com pass only as GET/HEAD or GraphQL queries (no mutations), with the VM's placeholder
+  token replaced by the host's read-only token. Table-tested, including mutations hidden after a
+  query and the word "mutation" inside strings and comments. The VM holds no GitHub token, and every
+  GitHub host is off its allowlist.
 - **PR broker (host):** the older path, kept while the change settles: opens upstream PRs only for
   fork branches named for a unit that add exactly one proof file of an allowed shape (L_, R_ or V_
   forms, at most 512 KiB). No LLM; nothing from the VM is interpreted.
