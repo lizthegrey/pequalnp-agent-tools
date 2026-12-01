@@ -8,21 +8,22 @@ deterministic loop around the agent (see
 written by a separate Claude (Fable) session on lily from briefs we wrote, then reviewed and
 validated before install.
 
-| tool | kind | status (1 Dec 2026, early morning) |
+| tool | kind | status (1 Dec 2026, afternoon) |
 |---|---|---|
 | gen_not1 (V1 to V5) | agent: proof generator | V5 installed 30 Nov (V4's engine plus a GO/NO-GO verdict) |
-| gen_rep (R1 to R4) | agent: proof generator | R4 installed 30 Nov; R1 never used |
+| gen_rep (R1 to R5) | agent: proof generator | R5 installed 1 Dec (credit comment below the import); R1 never used |
 | gen_val7 (E1 to E3) | agent: proof generator | E3 installed 1 Dec (adds six-input "NOT gates save nothing" rows) |
-| gen_floor (F1, F2; F3 in progress) | agent: proof generator | F1 + F2 installed 1 Dec |
+| gen_floor (F1 to F4) | agent: proof generator | F4 installed 1 Dec (F3's engines, corrected costs) |
+| certgen (U1) | agent: one front door to the generators | being built |
 | two_lit_synth | agent: exact synthesis | installed |
 | exactmin | agent: exact synthesis | installed with gen_rep R3, for value steps |
 | pick-time generator | wrapper: work selection | live |
-| spiral guard (watchdog + judge) | wrapper: supervision | both act (judge only on two STOPs in a row) |
+| spiral guard (watchdog + judge), 5 min grace | wrapper: supervision | both act (judge only on two STOPs in a row); grace since 1 Dec |
 | pnp-push, outbox, mirror, GitHub read proxy | agent + host: submission | live; no GitHub token in the VM since 30 Nov; one send path since 1 Dec (PR broker and pnp-not.sh retired) |
 | certgen-install, certgen-scan | host: generator installs | live since 1 Dec |
 | leancheck-host | host: test compiles | live |
 | solve, stopjobs, disc-notes | agent: searches and hygiene | solve live since 1 Dec (portfolio is now a shim over it) |
-| node-status, ledger, peer notes | host: supervision | live |
+| node-status, ledger, peer notes, auto-close, pnp-gh-status | host: supervision | live |
 
 ## 1. Proof generators
 
@@ -110,7 +111,7 @@ validated before install.
   matters where only a large core works: the full 6x6 core of L-meta-67825 took over 60,000 states
   with 128 pairs and 605 with all 243.
 
-### gen_val7: exact sizes on few inputs, and "NOT gates don't help" rows (E1, E2)
+### gen_val7: exact sizes on few inputs, and "NOT gates don't help" rows (E1 to E3)
 - **Rows:** value units "The 7-input function with table T has an AND/OR/NOT circuit of fan-in two
   with at most VALUE gates, and none smaller" (the desk's largest pool on 30 Nov), and (E2)
   "Increasing seven-input function with table T: each fan-in-two AND/OR/NOT circuit for it has an
@@ -129,7 +130,7 @@ validated before install.
   none had merged yet, and the "row law" it described was not what the merged files do. The tool
   was built from merged six-input files instead.
 
-### gen_floor: floors "no circuit of at most K gates" (F1, F2)
+### gen_floor: floors "no circuit of at most K gates" (F1 to F4)
 - **Rows:** one-a-side floors ("no AND/OR circuit of fan-in two with at most K gates represents the a
   by b graph with mask M on the one-a-side promise") and the false "at most K" rows they refute (F1);
   two-lit floors with NOT gates, and one-a-side floors with NOT gates on 4 by 4 (F2).
@@ -146,8 +147,19 @@ validated before install.
   The opposite unit has to be reserved by the desk before it can be sent.
 - **Where it stops:** F1 does every K up to 9 and 282 of 283 merged floors at K = 10; K = 11 almost
   never (one kernel check would exceed the memory line). F2 stops at K = 8 (K = 9 has 5.4 million
-  search states). F3, a NOT-aware live-set engine from aenkod's merged L_meta_115566, is being built
-  for what F2 cannot reach.
+  search states).
+- **F3 (third engine):** the live-set search of aenkod's merged L_meta_115566 (#123653), with NOT as a
+  one-input step, for side-five tables ("right on one row and one column") with or without NOT, and
+  for one-a-side and two-lit rows one gate past F2. Gate: merged L_meta_115566, 115568 and 115575
+  regenerate byte for byte from their statements; F and F2 output unchanged. Side-six tables stay out
+  of reach (K 13 to 14 would need 10^7 to 10^9 states against a line near 10^4).
+- **F4 (a correction):** F3 priced every search step the same; on rows with NOT at K = 10 a step costs
+  up to twice that in memory, so a few rows would have been told GO and then run out of memory in the
+  agent's check. F4 uses measured rates and smaller checks; no output changes, no new reach. Sampling
+  more pairs (all instead of 63) brought no known NO-GO row into reach, so it stays off.
+- **Backsolve:** run over all 497 units our agents had ever held: 28 GO, but almost all were already
+  withdrawn or claimed by others; contributors list opposites in batches of up to 200, first come by
+  post time, so a refutation is worth asking for only if nobody listed the unit first.
 
 ### two_lit_synth: the two-literal circuit units
 - **Rows:** "the two-lit function of the graph H on 6 points with mask M ... at most K gates".
@@ -204,6 +216,12 @@ validated before install.
   another contributor's open PR is not a reason to stop (the desk pays every leased proof that
   passes). It now acts only on a second STOP in a row, never during a Lean check or once a checked
   file exists, and only as the watchdog's first stage does: stop the solvers, leave a note.
+- **Grace and banking (since 1 Dec):** once the agent's own release or submit has really ended the
+  lease (a renewal answers 410; a submit that is still waiting for its pull request does not count),
+  the session has 5 minutes to write its notes, then it and anything it left running are stopped.
+  An agent once waited 75 minutes after releasing, polling for another contributor's pull request on
+  a twin. The advice now says to bank such a route in a file and finish; banked routes are re-run
+  offline with newer generators.
 - **An experiment that failed:** we ran the watchdog alert-only for one night to gather data; one
   agent spent 4 hours on a dead family past its cap while the judge said STOP 16 times. The
   watchdog acts again.
@@ -217,6 +235,15 @@ validated before install.
 - The ledger rebuilds a human-readable results file from every session log. Peer notes copy each
   node's outcome notes to the other node read-only every 15 minutes, so an agent sees what the
   other node already tried on a unit, its twin or its family.
+
+### auto-close and pnp-gh-status (host, since 1 Dec)
+- **auto-close:** every 15 minutes, closes (without a comment) our own pull requests whose latest desk
+  verdict says the step was withdrawn or was already checked from someone else's file ("no second file
+  of it is judged"); every other refusal is left for a person. Verdicts come from several desk bot
+  accounts (an intake account and numbered landers), which our first version missed.
+- **pnp-gh-status:** one screen for all our recent and open pull requests: counts by state (merged,
+  landed by the desk, accepted, pending, refused by reason, stood down), acceptance rate, oldest
+  pending, the points still pending, and our place on the public board against the p90 line.
 
 ## 4. Submission and checks
 
