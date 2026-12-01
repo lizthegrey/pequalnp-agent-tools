@@ -14,7 +14,7 @@ validated before install.
 | gen_rep (R1 to R5) | agent: proof generator | R5 installed 1 Dec (credit comment below the import); R1 never used |
 | gen_val7 (E1 to E3) | agent: proof generator | E3 installed 1 Dec (adds six-input "NOT gates save nothing" rows) |
 | gen_floor (F1 to F4) | agent: proof generator | F4 installed 1 Dec (F3's engines, corrected costs) |
-| certgen (U1) | agent: one front door to the generators | being built |
+| certgen (U1) | agent: one front door to the generators | installed 1 Dec, with a two-lit witness writer; advice v29 and the fast path call it |
 | two_lit_synth | agent: exact synthesis | installed |
 | exactmin | agent: exact synthesis | installed with gen_rep R3, for value steps |
 | pick-time generator | wrapper: work selection | live |
