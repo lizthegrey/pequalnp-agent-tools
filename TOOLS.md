@@ -8,18 +8,20 @@ deterministic loop around the agent (see
 written by a separate Claude (Fable) session on lily from briefs we wrote, then reviewed and
 validated before install.
 
-| tool | kind | status (30 Nov 2026, evening) |
+| tool | kind | status (1 Dec 2026, early morning) |
 |---|---|---|
 | gen_not1 (V1 to V5) | agent: proof generator | V5 installed 30 Nov (V4's engine plus a GO/NO-GO verdict) |
 | gen_rep (R1 to R4) | agent: proof generator | R4 installed 30 Nov; R1 never used |
-| gen_val7 (E1, E2) | agent: proof generator | E2 installed 30 Nov |
+| gen_val7 (E1 to E3) | agent: proof generator | E3 installed 1 Dec (adds six-input "NOT gates save nothing" rows) |
+| gen_floor (F1, F2; F3 in progress) | agent: proof generator | F1 + F2 installed 1 Dec |
 | two_lit_synth | agent: exact synthesis | installed |
 | exactmin | agent: exact synthesis | installed with gen_rep R3, for value steps |
 | pick-time generator | wrapper: work selection | live |
 | spiral guard (watchdog + judge) | wrapper: supervision | both act (judge only on two STOPs in a row) |
-| pnp-push, outbox, mirror, GitHub read proxy, PR broker, pnp-not.sh | agent + host: submission | live; no GitHub token in the VM since 30 Nov |
+| pnp-push, outbox, mirror, GitHub read proxy | agent + host: submission | live; no GitHub token in the VM since 30 Nov; one send path since 1 Dec (PR broker and pnp-not.sh retired) |
+| certgen-install, certgen-scan | host: generator installs | live since 1 Dec |
 | leancheck-host | host: test compiles | live |
-| stopjobs, portfolio, disc-notes | agent: hygiene | live |
+| solve, stopjobs, disc-notes | agent: searches and hygiene | solve live since 1 Dec (portfolio is now a shim over it) |
 | node-status, ledger, peer notes | host: supervision | live |
 
 ## 1. Proof generators
@@ -127,6 +129,26 @@ validated before install.
   none had merged yet, and the "row law" it described was not what the merged files do. The tool
   was built from merged six-input files instead.
 
+### gen_floor: floors "no circuit of at most K gates" (F1, F2)
+- **Rows:** one-a-side floors ("no AND/OR circuit of fan-in two with at most K gates represents the a
+  by b graph with mask M on the one-a-side promise") and the false "at most K" rows they refute (F1);
+  two-lit floors with NOT gates, and one-a-side floors with NOT gates on 4 by 4 (F2).
+- **How:** one tool, two engines, each the unchanged text of a merged file with this unit's data:
+  F1 is merged L_meta_60461 (Ming-Chih Kao, #64566), which adapts L_meta_10123 (ptrdsh, #13930) and
+  L_meta_9181 (ilovelisasu, #13404): a restriction plus separating-pair argument, its first step cut
+  into kernel checks that each fit the memory line. F2 is merged L_meta_61130 (Amad Salmon, #66104):
+  a search over the sets of live wire values, NOT included. Credits sit in a comment below the import.
+- **Validation:** merged L_meta_60461 and 60473 (F1) and L_meta_61130, 60587 and 60952 (F2)
+  regenerate byte for byte (statement brackets aside); 18 of 29 rows our agents had released came
+  back GO and every file checks (F1 7 to 72 s, F2 3 to 220 s, up to 5.5 GB; standard axioms).
+- **A false row is evidence, not a unit file:** GO on an "at most K" row writes the opposite floor
+  beside the unit record (`tools/pnp.sh submit` refuses a unit while another file in the tree is new).
+  The opposite unit has to be reserved by the desk before it can be sent.
+- **Where it stops:** F1 does every K up to 9 and 282 of 283 merged floors at K = 10; K = 11 almost
+  never (one kernel check would exceed the memory line). F2 stops at K = 8 (K = 9 has 5.4 million
+  search states). F3, a NOT-aware live-set engine from aenkod's merged L_meta_115566, is being built
+  for what F2 cannot reach.
+
 ### two_lit_synth: the two-literal circuit units
 - **Rows:** "the two-lit function of the graph H on 6 points with mask M ... at most K gates".
 - **How:** one SAT instance ("slice") per number of AND/OR gates, solved by kissat or cadical; a
@@ -201,11 +223,16 @@ validated before install.
 - **pnp-push (agent):** after `tools/pnp.sh check` passes, hands exactly that file to the host
   through an outbox (with its sha256 and the lease id), waits for the host's answer, then releases
   the lease as submitted. It renews the lease while waiting and never releases if no PR appears.
+  A unit the desk reserved for us has no lease: pnp-push hands it over as "reserved" and has
+  nothing to renew or release.
 - **outbox (host, since 30 Nov):** copies the file out and treats it as untrusted bytes (never
   compiled or evaluated): name shape, at most 512 KiB, sha256, UTF-8, no `sorry`, not already on
   main. It then builds the one-file commit itself, pushes the branch with Liz's credentials and
   opens the upstream PR. Tested end to end on both machines with the host in a dry-run mode before
-  going live.
+  going live. Since 1 Dec it is the ONE path to a PR: it also takes requests from a host-side queue,
+  sends "reserved" units only if the supervisor has listed the desk's grant (and the desk row does not
+  say otherwise; the PR body cites the grant), and replaces the file on one of our open PRs
+  ("repush", host queue only) after an intake refusal. One run at a time; a 21-case table test.
 - **upstream mirror + git daemon (host, since 30 Nov):** a mirror of upstream `main`, refreshed
   every two minutes and repacked with a bitmap index, served read-only on the VM bridge. The VM's
   `upstream` remote points there; it reaches no GitHub host for git.
@@ -215,11 +242,15 @@ validated before install.
   token replaced by the host's read-only token. Table-tested, including mutations hidden after a
   query and the word "mutation" inside strings and comments. The VM holds no GitHub token, and every
   GitHub host is off its allowlist.
-- **PR broker (host):** the older path, kept while the change settles: opens upstream PRs only for
-  fork branches named for a unit that add exactly one proof file of an allowed shape (L_, R_ or V_
-  forms, at most 512 KiB). No LLM; nothing from the VM is interpreted.
-- **pnp-not.sh (agent, temporary):** upstream `tools/pnp.sh` with negation (`-not`) unit ids
-  accepted, until upstream supports them.
+- **PR broker and pnp-not.sh:** retired 1 Dec. The broker (which opened PRs for one-file fork
+  branches) was superseded by the outbox. pnp-not.sh, a fork of `tools/pnp.sh` for negation (`-not`)
+  units, fell behind upstream; refutations now go through a desk reservation instead.
+- **certgen-install + certgen-scan (host, since 1 Dec):** one gated installer for every generator.
+  The supervisor, not the generator's author, writes the smoke rows. Gates: the approved checksum
+  file, every file verified, no agent session running, copy into staging, smoke rows regenerated byte
+  for byte and passed through a static scan of the repository's file rules, refusal rows that must
+  write nothing; only then is the old copy kept as `.prev` and the new one swapped in, with a
+  rollback. The scan flags exactly the files intake refused from us and passes every one it accepted.
 - **leancheck-host (host):** compiles one Lean file against the repository inside a node's VM for
   generator development: waits until the VM has enough free memory so it never lands on the
   agent's own check, runs in its own memory-capped scope, one compile at a time, and prints errors,
@@ -230,7 +261,13 @@ validated before install.
 - **stopjobs:** stops the agent's own background jobs by exact process name, only within its own
   session's cgroup, optionally requiring a fixed string in the arguments. It exists because an
   agent once ran `pkill -f` with a pattern that matched its own shell and killed its session.
-- **portfolio:** runs N seeded copies of a search in parallel and keeps the first that succeeds.
+- **solve (since 1 Dec):** the one way to run a search. N seeded copies, each in its own process
+  group (an `xargs` launcher's children once survived a stop), plus a known-answer control in the
+  same launch: if the control misses its predicted time every run stops, and once it answers the
+  main search gets three times the control's time. It writes the budget line the watchdog reads,
+  stops at the cap or when the watchdog writes its note, and appends the actual time and outcome.
+  SAT solvers' exit codes 10 and 20 count as answers. `portfolio` is now a shim over it. A
+  20-case table test, run inside both VMs.
 - **disc-notes:** prints the comments in one Discussion that match a pattern (a unit id), labelled
   as other people's untrusted text.
 
