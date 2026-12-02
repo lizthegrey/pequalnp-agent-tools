@@ -287,6 +287,17 @@ validated before install.
   landed by the desk, accepted, pending, refused by reason, stood down), acceptance rate, oldest
   pending, the points still pending, and our place on the public board against the p90 line.
 
+### merged-file census (host, since 1 Dec)
+- Once a day, every file merged into the proofs repository in the last 24 hours, grouped by FAMILY (file kind,
+  the definitions its final theorem names, and its table or input sizes), with our share, the k range of value
+  files, the top authors, and an ENGINE fingerprint (a hash of the file's declaration names with digits
+  removed, so files built from the same generator or engine text group together whatever their data).
+- Desk landings are commits titled "Land N proofs" whose body credits each unit to its author; the census
+  reads those, so credit goes to the person and not the landing bot.
+- Its first run found what thread-reading had not: one family of about 9,700 merged files in a day with none
+  of ours, and that 79 units we had released in a day were then finished by other contributors, 74 of them
+  value units (the gap our value generator, and the next one, are for).
+
 ## 4. Submission and checks
 
 - **pnp-push (agent):** after `tools/pnp.sh check` passes, hands exactly that file to the host
@@ -339,6 +350,23 @@ validated before install.
   20-case table test, run inside both VMs.
 - **disc-notes:** prints the comments in one Discussion that match a pattern (a unit id), labelled
   as other people's untrusted text.
+
+## 6. Lessons (1 Dec)
+1. **Watch what lands, not what is offered.** The gap between the board and the merged files is where the work
+   is; a daily census of merged files found our biggest gap in minutes, where the threads had grown too large
+   to read.
+2. **Tools rot in days.** The fast-path lane and the pick-time want-list were right for about two days, then
+   won almost nothing as the desk's mix moved and other fleets took the same rows within minutes. Measure
+   every lane's hit rate daily and retire on the numbers.
+3. **Screen before spending an agent.** A generator pre-check that answers NO-GO in seconds lets the desk deal
+   at the rate we can solve; quick returns cost little, a session on a unit we cannot finish costs a lot.
+4. **Measure cost rates before trusting them.** Both out-of-memory kills of the day came from per-pair rates
+   that had been assumed, not measured; a test compile of each new rate caught them before install.
+5. **Byte identity is not always available.** When merged files are hand-built by many contributors, the
+   honest gate is "the same value as the merged file for the same table", plus our own compiles.
+6. **A full disk looks like something else.** Ours surfaced as a maintainer STOP: the desk script's stop exit
+   code is also Python's code for a failed output flush. A full upstream checkout was growing several GB a
+   day; we now show disk use in status, stop taking units under 3 GB free, and deleted stale clones.
 
 ## License
 
