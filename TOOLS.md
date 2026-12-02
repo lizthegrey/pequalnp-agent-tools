@@ -14,7 +14,7 @@ validated before install.
 | gen_rep (R1 to R5) | agent: proof generator | R5 installed 1 Dec (credit comment below the import); R1 never used |
 | gen_val7 (E1 to E3) | agent: proof generator | E3 installed 1 Dec (adds six-input "NOT gates save nothing" rows) |
 | gen_floor (F1 to F5) | agent: proof generator | F5 installed 1 Dec: a proven faster step for rows with NOT at K = 10 (our own proof text) |
-| certgen (U1.2) | agent: one front door to the generators | U1.2 installed 1 Dec evening: routes side-table value units to gen_value; advice and the fast path call it |
+| certgen (U1.2) | agent: one front door to the generators | U1.2 installed 1 Dec evening: routes side-table value units to gen_value; advice and the wrapper call it (the separate fast-path lane was retired 1 Dec: it leased one unit in three days, as other fleets take those rows within minutes) |
 | gen_value (Q1) | agent: proof generator | installed 1 Dec evening: value units on 5x5 and 6x6 side tables |
 | gen_tensor (W1) | agent: proof generator | installed 1 Dec, before any tensor unit was posted |
 | two_lit_synth | agent: exact synthesis | installed |
