@@ -198,6 +198,24 @@ validated before install.
 - **Where it stops:** 5 by 5 up to k = 10; 6 by 6 up to k = 11 (0 of 12 edge tables at the next k). Most 6 by 6
   units with no NOT gates need k = 12 to 16, which takes a stronger engine than ours (next work: adopting the
   compact engine that merged files at k 15 to 16 share, credited).
+- **First day (2 Dec):** no GO on either node. Every side-table value unit dealt to us was a 6 by 6 table past
+  k = 11. Asking the desk for value units only (`next --kind value`) for an hour dealt the same 6 by 6
+  tables: no 5 by 5 units and none of the seven-input family, the largest value family on main. So the 5 by 5
+  reach has not paid yet, and the 6 by 6 work below is what matches what we are dealt.
+
+### gen_mono: value units on 6 by 6 AND/OR tables (Q2, in progress)
+- **Rows:** "Six-by-six table T ... needs exactly VALUE AND/OR gates", the 6 by 6 family with no NOT gates.
+  On 1-2 Dec others merged about 380 of these in 12 hours at k 10 to 17 (mode 16); we merged none.
+- **How:** adopts the compact engine shared by merged files at k 14 to 16 (odinfree, bchase and others;
+  credited), with a rule for choosing the chain of sub-table bounds. The circuit of k gates comes from the
+  engine's own search; our SAT route stops working from k = 12. Every search is limited by a count of
+  candidates rather than wall-clock time, so a unit always produces the same file.
+- **Status:** on 20 merged tables (4 at each k from 12 to 16), the tool's Python copy of the checker finds
+  both halves for 19. The missing one is a k = 15 table where no circuit was found in 180 s. An earlier
+  "55 of 55" was withdrawn after Lean rejected a file built with wrong engine width constants, so a table
+  counts only once its Lean file compiles. Only two files have compiled so far: k = 14 in 32 s / 2.0 GB and
+  k = 15 in 140 s / 2.9 GB. Cost grows quickly at k = 16; about half of those may be too heavy for a check
+  inside our 500 s line.
 
 ### two_lit_synth: the two-literal circuit units
 - **Rows:** "the two-lit function of the graph H on 6 points with mask M ... at most K gates".
@@ -246,12 +264,18 @@ validated before install.
     statements, eight-input vertex cover with parity outputs, the six-input monotone "False:" side);
   - the refute side of "Can one NOT gate shorten edge detection" rows, when the positive twin is on
     main, checked on the desk, has an open pull request, or is not listed (it can't be taken, only banked);
-  - units the same node released before, unless a generator was installed since or the earlier outcome
-    held a proof.
+  - units either node released before (the other node's notes count once they name the unit), unless the
+    earlier outcome held a proof, or a generator the unit actually routes to (`certgen --which`) was
+    installed after that release. For a unit no generator takes, only a change to certgen's routing
+    counts. The first version counted any newer tool, which let through sessions that could only
+    repeat the same NO-GO.
 - Why: on 1 Dec each node took about 20 one-NOT refute units, plus a few dead-family units a day, out
   of roughly 180 dealt. Every one cost a 3-10 minute paid session that ended in the same release. The
   sessions were how we learned the answers; once an answer is settled, an `if` statement is enough.
 - A one-NOT refute unit whose twin is free still gets a session, since gen_not1 may prove the twin.
+- Dry run on units re-dealt on 1 Dec: a unit dealt five times, and one the other node had already given
+  up on, are now released with no session. Three whose last release came before a certgen routing update
+  get one more session each.
 
 ## 3. Supervision
 
@@ -290,6 +314,10 @@ validated before install.
 - The ledger rebuilds a human-readable results file from every session log. Peer notes copy each
   node's outcome notes to the other node read-only every 15 minutes, so an agent sees what the
   other node already tried on a unit, its twin or its family.
+- Since 2 Dec the copy is one tar stream per node, checked on the host (allowlisted names, regular
+  files only, each file capped and stripped of control characters), and it keeps file times: the
+  pre-screen needs to know when the other node released a unit. A full sync takes about 11 seconds.
+  The old copy stopped at 500 files, so recent notes had been quietly missing on the other node.
 
 ### auto-close and pnp-gh-status (host, since 1 Dec)
 - **auto-close:** every 15 minutes, closes (without a comment) our own pull requests whose latest desk
@@ -380,6 +408,21 @@ validated before install.
 6. **A full disk looks like something else.** Ours surfaced as a maintainer STOP: the desk script's stop exit
    code is also Python's code for a failed output flush. A full upstream checkout was growing several GB a
    day; we now show disk use in status, stop taking units under 3 GB free, and deleted stale clones.
+
+## 7. Lessons (2 Dec)
+
+1. **Once an outcome is known, stop paying to learn it again.** About one unit in eight dealt to a node
+   matched an answer we already had: a dead family, the refute half of a pair someone else had proved, or a
+   repeat. The wrapper now releases those without a session (section 2). A repeat gets a session again only
+   when the generator it routes to has changed.
+2. **A lease can win.** A unit dealt to us after another contributor's PR for it had been accepted merged
+   from our leased PR 10 minutes after we sent it; the earlier, unleased PR stayed open. The desk's rule,
+   that a PR opened with no lease on a leased unit waits for the lease to end, appears to be live.
+3. **Report dealing problems with timestamps.** We were dealt units hours after other PRs for them were
+   open, and three times another PR opened after our lease began and merged first. We sent the desk exact
+   UTC times (grant, our PR, the other PR) and no lease ids; that is what they asked for.
+4. **Silent caps hide data.** Our peer-notes copy stopped at 500 files without saying so; newer notes never
+   reached the other node. Check that a copy's count is not a round number.
 
 ## License
 
