@@ -203,19 +203,24 @@ validated before install.
   tables: no 5 by 5 units and none of the seven-input family, the largest value family on main. So the 5 by 5
   reach has not paid yet, and the 6 by 6 work below is what matches what we are dealt.
 
-### gen_mono: value units on 6 by 6 AND/OR tables (Q2, in progress)
+### gen_mono: value units on 6 by 6 AND/OR tables (Q2, installed 2 Dec)
 - **Rows:** "Six-by-six table T ... needs exactly VALUE AND/OR gates", the 6 by 6 family with no NOT gates.
   On 1-2 Dec others merged about 380 of these in 12 hours at k 10 to 17 (mode 16); we merged none.
-- **How:** adopts the compact engine shared by merged files at k 14 to 16 (odinfree, bchase and others;
-  credited), with a rule for choosing the chain of sub-table bounds. The circuit of k gates comes from the
-  engine's own search; our SAT route stops working from k = 12. Every search is limited by a count of
-  candidates rather than wall-clock time, so a unit always produces the same file.
-- **Status:** on 20 merged tables (4 at each k from 12 to 16), the tool's Python copy of the checker finds
-  both halves for 19. The missing one is a k = 15 table where no circuit was found in 180 s. An earlier
-  "55 of 55" was withdrawn after Lean rejected a file built with wrong engine width constants, so a table
-  counts only once its Lean file compiles. Only two files have compiled so far: k = 14 in 32 s / 2.0 GB and
-  k = 15 in 140 s / 2.9 GB. Cost grows quickly at k = 16; about half of those may be too heavy for a check
-  inside our 500 s line.
+- **How, two routes:**
+  - a chain of sub-table bounds on the compact engine shared by merged files at k 14 to 16 (credited in each
+    file: V_meta_124089__k15, odinfree; V_meta_124463__k15, bigdog69-lab);
+  - for tables where every row and column holds a 0 and a 1 and no two are equal, the "screen" of bchase's
+    fan-out engine (V_meta_124239__k17, V_meta_124544__k16): a counting argument with no search certificate,
+    in files of 160 to 190 KB. Our port regenerates bchase's 20 screen-only merged files byte for byte.
+  The circuit of k gates comes from the tool's own search. Searches are limited by candidate counts, not
+  wall-clock time, so a unit always gives the same file.
+- **Validation:** on 55 merged tables the tool gives the merged k on 53 (k 10-14: 35 of 35; k 15: 10 of 10;
+  k 16: 8 of 10) and never a different k. GO is limited to files no heavier than ones that have compiled:
+  every route's heaviest compiled file is 3.6 GB and about 200 CPU-s; screen files about 1.1-1.5 GB and
+  under 100 s. Two k 16 chain files predicted at 3.3-3.6 GB were killed at 6 GB in a compile window, before
+  install; the memory model was refitted and both tables now go through the screen.
+- **Lesson:** a cost estimate fitted inside the measured range can be far too low outside it. Compile the
+  heaviest files the line allows before handover, not the typical ones.
 
 ### two_lit_synth: the two-literal circuit units
 - **Rows:** "the two-lit function of the graph H on 6 points with mask M ... at most K gates".
