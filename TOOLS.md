@@ -8,13 +8,14 @@ deterministic loop around the agent (see
 written by a separate Claude (Fable) session on lily from briefs we wrote, then reviewed and
 validated before install.
 
-| tool | kind | status (1 Dec 2026, afternoon) |
+| tool | kind | status (1 Dec 2026, evening) |
 |---|---|---|
 | gen_not1 (V1 to V5) | agent: proof generator | V5 installed 30 Nov (V4's engine plus a GO/NO-GO verdict) |
 | gen_rep (R1 to R5) | agent: proof generator | R5 installed 1 Dec (credit comment below the import); R1 never used |
 | gen_val7 (E1 to E3) | agent: proof generator | E3 installed 1 Dec (adds six-input "NOT gates save nothing" rows) |
 | gen_floor (F1 to F5) | agent: proof generator | F5 installed 1 Dec: a proven faster step for rows with NOT at K = 10 (our own proof text) |
-| certgen (U1.1) | agent: one front door to the generators | installed 1 Dec, with a two-lit witness writer and a tensor route; advice and the fast path call it |
+| certgen (U1.2) | agent: one front door to the generators | U1.2 installed 1 Dec evening: routes side-table value units to gen_value; advice and the fast path call it |
+| gen_value (Q1) | agent: proof generator | installed 1 Dec evening: value units on 5x5 and 6x6 side tables |
 | gen_tensor (W1) | agent: proof generator | installed 1 Dec, before any tensor unit was posted |
 | two_lit_synth | agent: exact synthesis | installed |
 | exactmin | agent: exact synthesis | installed with gen_rep R3, for value steps |
@@ -181,6 +182,22 @@ validated before install.
   125 (278 s, 3.2 GB), and random small tables, all compiled with standard axioms.
 - **Where it stops:** below the known schemes (3 by 3 under 23, 4 by 4 under 49) the search is luck, and lower
   bounds are not attempted. A failed search never claims the rank is higher.
+
+### gen_value: value units on side tables (Q1)
+- **Rows:** value units that ask for the exact least number of gates of a 5 by 5 or 6 by 6 side table ("needs
+  exactly VALUE AND/OR/NOT gates", with or without "on one active row and one active column"). On the evening
+  of 1 Dec these were 243 of the desk's 250 offerable units, and other contributors had merged about 850 of them.
+- **How:** the live-set search finds the least k; the file holds a circuit of k gates, checked on every cell, and
+  a floor at k - 1 from the live-set engine of aenkod's merged L_meta_115566 (credited in the file), with our own
+  proven faster step where it is cheaper. The wrapper runs it before starting a session, so only units it can
+  finish reach an agent; anything else is released at once.
+- **Validation:** the merged files are hand-built by many contributors (over 150 different structures), so a
+  byte-for-byte match was not available. Instead, on 48 tables with a merged value the tool answers GO on 27 and
+  finds the merged k on all 27, and 9 of its files compiled with standard axioms (the heaviest 370 CPU-s, 3.6 GB).
+  Two cost rates were wrong on the way and were caught by compiles that ran out of memory, before install.
+- **Where it stops:** 5 by 5 up to k = 10; 6 by 6 up to k = 11 (0 of 12 edge tables at the next k). Most 6 by 6
+  units with no NOT gates need k = 12 to 16, which takes a stronger engine than ours (next work: adopting the
+  compact engine that merged files at k 15 to 16 share, credited).
 
 ### two_lit_synth: the two-literal circuit units
 - **Rows:** "the two-lit function of the graph H on 6 points with mask M ... at most K gates".
