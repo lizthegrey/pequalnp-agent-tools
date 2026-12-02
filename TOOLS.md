@@ -19,7 +19,7 @@ validated before install.
 | gen_tensor (W1) | agent: proof generator | installed 1 Dec, before any tensor unit was posted |
 | two_lit_synth | agent: exact synthesis | installed |
 | exactmin | agent: exact synthesis | installed with gen_rep R3, for value steps |
-| pick-time generator | wrapper: work selection | live |
+| pick-time generator | wrapper: work selection | retired 1 Dec: 8 leases in about 145 tries over three days, as the desk stopped dealing its rows |
 | spiral guard (watchdog + judge), 5 min grace | wrapper: supervision | both act (judge only on two STOPs in a row); grace since 1 Dec |
 | pnp-push, outbox, mirror, GitHub read proxy | agent + host: submission | live; no GitHub token in the VM since 30 Nov; one send path since 1 Dec (PR broker and pnp-not.sh retired) |
 | certgen-install, certgen-scan | host: generator installs | live since 1 Dec |
@@ -235,6 +235,10 @@ validated before install.
   these before an ordinary desk pull and never interrupts a unit in progress.
 - Lesson: a static wish-list went stale in about three minutes; witness units in a fresh batch were
   taken by other fleets within minutes, so selection has to happen at the moment a node is free.
+- Retired 1 Dec: it worked while the desk dealt side-table witness rows, then the desk moved to value units
+  and other fleets took what was left within minutes (8 leases in about 145 tries over three days, none in
+  the last evening). A local maximum: right for a few days, then not. Value units are now screened by
+  gen_value before a session instead.
 
 ## 3. Supervision
 
