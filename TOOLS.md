@@ -240,6 +240,19 @@ validated before install.
   the last evening). A local maximum: right for a few days, then not. Value units are now screened by
   gen_value before a session instead.
 
+### Pre-screen (wrapper, since 2 Dec)
+- Before any agent session the wrapper releases units whose outcome we already know:
+  - dead-family ids, plus title shapes nobody has certified (candidate-family graphs, general-n
+    statements, eight-input vertex cover with parity outputs, the six-input monotone "False:" side);
+  - the refute side of "Can one NOT gate shorten edge detection" rows, when the positive twin is on
+    main, checked on the desk, has an open pull request, or is not listed (it can't be taken, only banked);
+  - units the same node released before, unless a generator was installed since or the earlier outcome
+    held a proof.
+- Why: these were about two thirds of all units dealt to us, each costing a 3-10 minute paid session
+  that ended in the same release. The sessions were how we learned the answers; once an answer is
+  settled, an `if` statement is enough.
+- A one-NOT refute unit whose twin is free still gets a session, since gen_not1 may prove the twin.
+
 ## 3. Supervision
 
 ### Spiral guard (wrapper)
