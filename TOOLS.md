@@ -248,9 +248,9 @@ validated before install.
     main, checked on the desk, has an open pull request, or is not listed (it can't be taken, only banked);
   - units the same node released before, unless a generator was installed since or the earlier outcome
     held a proof.
-- Why: these made up most of our quick releases (about 22 of every 30 units dealt), each a 3-10 minute paid session
-  that ended in the same release. The sessions were how we learned the answers; once an answer is
-  settled, an `if` statement is enough.
+- Why: on 1 Dec each node took about 20 one-NOT refute units, plus a few dead-family units a day, out
+  of roughly 180 dealt. Every one cost a 3-10 minute paid session that ended in the same release. The
+  sessions were how we learned the answers; once an answer is settled, an `if` statement is enough.
 - A one-NOT refute unit whose twin is free still gets a session, since gen_not1 may prove the twin.
 
 ## 3. Supervision
