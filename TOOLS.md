@@ -14,7 +14,8 @@ validated before install.
 | gen_rep (R1 to R5) | agent: proof generator | R5 installed 1 Dec (credit comment below the import); R1 never used |
 | gen_val7 (E1 to E5) | agent: proof generator | E5 installed 2 Dec late: six-input exact-size rows on any table (E4), circuit search split by NOT count (E5) |
 | gen_floor (F1 to F5) | agent: proof generator | F5 installed 1 Dec: a proven faster step for rows with NOT at K = 10 (our own proof text) |
-| certgen (U1.2) | agent: one front door to the generators | U1.2 installed 1 Dec evening: routes side-table value units to gen_value; advice and the wrapper call it (the separate fast-path lane was retired 1 Dec: it leased one unit in three days, as other fleets take those rows within minutes) |
+| certgen (U1.4) | agent: one front door to the generators | U1.4 installed 3 Dec: routes two six-input shapes to gen_six; U1.2 (1 Dec evening) routes side-table value units to gen_value; advice and the wrapper call it (the separate fast-path lane was retired 1 Dec: it leased one unit in three days, as other fleets take those rows within minutes) |
+| gen_six (S1) | agent: proof generator | installed 3 Dec: two mechanical six-input shapes, no solver |
 | gen_value (Q1) | agent: proof generator | installed 1 Dec evening: value units on 5x5 and 6x6 side tables |
 | gen_tensor (W1) | agent: proof generator | installed 1 Dec, before any tensor unit was posted |
 | two_lit_synth | agent: exact synthesis | installed |
@@ -243,6 +244,34 @@ validated before install.
 - **Lesson:** a cost estimate fitted inside the measured range can be far too low outside it. Compile the
   heaviest files the line allows before handover, not the typical ones.
 
+### gen_six: two mechanical six-input shapes (S1, installed 3 Dec)
+- **Rows:** "the six-input function with table T has an AND/OR/NOT circuit with at most K gates" (the circuit
+  size alone), and "every circuit for table T has at least 2 NOT gates". A survey of the merged files found
+  2,513 of these in 12 hours.
+- **How:** for the first, the unit's own sketch spells out a circuit. gen_six reads it as an untrusted hint
+  (strict patterns, a list of banned words), re-runs it on all 64 inputs, counts the gates, and writes the
+  text of one of our merged files with that circuit. For the second, it finds four inputs on which the table
+  reads 1, 0, 1, 0 in a chain and writes the text of another merged file. Python only, under a second a unit.
+- **Validation:** 46 tests; 14 generated files compiled (2 to 4 s, under 650 MB); the patterns match all
+  2,513 merged statements of the two shapes, and a chain exists for every one of the 1,255 merged floor
+  tables; on the board, 29 of 29 open upper rows came back GO.
+- **What it is worth:** in our last 48 hours of deals it would have covered 10 units, which our agents had
+  already sent by hand in about two minutes each. These rows leave the desk within minutes (28 of 29 within
+  half an hour, each with one to three open pull requests), so its value is speed and session time, not new
+  units.
+
+### Measured and not built: a finder for "one NOT gate saves two gates" (3 Dec)
+- **Rows:** six-input witness units asking for a circuit with at most one NOT gate that beats a merged
+  monotone optimum by 2 or 3 gates. About 70 were open on 3 Dec.
+- **Three negative measurements:** splitting the SAT question by the NOT gate's position found nothing in
+  1M conflicts (12 questions on three tables with a known circuit); giving kissat the NOT gate's whole
+  function from the merged witness found 0 of 8 known circuits in 300,000 conflicts, the same as asking
+  plainly; with each known circuit pinned, all 8 came back satisfiable, so the encoding was right and the
+  misses were the solver's.
+- **And many of these rows are false:** on 214 merged tables with both optima known, one NOT gate saves 0
+  gates on 41 and 1 gate on 67. The advice gives these units 10 minutes and then a release with whatever
+  bound was found; one session had spent 55 minutes and 7.5 CPU-hours on one.
+
 ### two_lit_synth: the two-literal circuit units
 - **Rows:** "the two-lit function of the graph H on 6 points with mask M ... at most K gates".
 - **How:** one SAT instance ("slice") per number of AND/OR gates, solved by kissat or cadical; a
@@ -353,9 +382,11 @@ validated before install.
   verdict says the step was withdrawn or was already checked from someone else's file ("no second file
   of it is judged"); every other refusal is left for a person. Verdicts come from several desk bot
   accounts (an intake account and numbered landers), which our first version missed.
-- **Since 3 Dec it leaves two cases open:** a pull request someone other than us reopened (the desk and its
-  delegate reopened raced ones; our first version closed them again), and a leased pull request refused with
-  "no second file judged" (the desk credits a leased proof that passes even when another PR merged first).
+- **Since 3 Dec it leaves two cases open:** a pull request anyone reopened, us included (the desk and its
+  delegate reopened raced ones and our first version closed them again; the desk then asked us to reopen 18
+  ourselves for a re-run), and a leased pull request refused for a race, whether "no second file judged" or
+  "proved first by another pull request" (the desk credits a leased proof that passes even when another PR
+  merged first).
   A test feeds both cases through a stubbed `gh`.
 - **pnp-gh-status:** one screen for all our recent and open pull requests: counts by state (merged,
   landed by the desk, accepted, pending, refused by reason, stood down), acceptance rate, oldest
@@ -424,6 +455,11 @@ validated before install.
   20-case table test, run inside both VMs.
 - **disc-notes:** prints the comments in one Discussion that match a pattern (a unit id), labelled
   as other people's untrusted text.
+- **bubblewrap per session (since 3 Dec):** each session runs in its own process namespace with the root
+  file system read-only, no sudo, its own `/tmp` on disk, and the tools, toolchain, advice and logs
+  read-only; the rest of the home directory stays writable. The generators were checked: none writes
+  beside itself at run time. Details in
+  [pequalnp-agent-sandbox](https://github.com/lizthegrey/pequalnp-agent-sandbox).
 
 ## 6. Lessons (1 Dec)
 1. **Watch what lands, not what is offered.** The gap between the board and the merged files is where the work
