@@ -12,7 +12,7 @@ validated before install.
 |---|---|---|
 | gen_not1 (V1 to V5) | agent: proof generator | V5 installed 30 Nov (V4's engine plus a GO/NO-GO verdict) |
 | gen_rep (R1 to R5) | agent: proof generator | R5 installed 1 Dec (credit comment below the import); R1 never used |
-| gen_val7 (E1 to E5) | agent: proof generator | E5 installed 2 Dec late: six-input exact-size rows on any table (E4), circuit search split by NOT count (E5) |
+| gen_val7 (E1 to E6) | agent: proof generator | E6 installed 3 Dec: weight line set from compiled files (8 GB, 300 s); E5: circuit search split by NOT count; E4: six-input exact sizes on any table |
 | gen_floor (F1 to F5) | agent: proof generator | F5 installed 1 Dec: a proven faster step for rows with NOT at K = 10 (our own proof text) |
 | certgen (U1.4) | agent: one front door to the generators | U1.4 installed 3 Dec: routes two six-input shapes to gen_six; U1.2 (1 Dec evening) routes side-table value units to gen_value; advice and the wrapper call it (the separate fast-path lane was retired 1 Dec: it leased one unit in three days, as other fleets take those rows within minutes) |
 | gen_six (S1) | agent: proof generator | installed 3 Dec: two mechanical six-input shapes, no solver |
@@ -114,7 +114,7 @@ validated before install.
   matters where only a large core works: the full 6x6 core of L-meta-67825 took over 60,000 states
   with 128 pairs and 605 with all 243.
 
-### gen_val7: exact sizes on few inputs, and "NOT gates don't help" rows (E1 to E5)
+### gen_val7: exact sizes on few inputs, and "NOT gates don't help" rows (E1 to E6)
 - **Rows:** value units "The 7-input function with table T has an AND/OR/NOT circuit of fan-in two
   with at most VALUE gates, and none smaller" (the desk's largest pool on 30 Nov), and (E2)
   "Increasing seven-input function with table T: each fan-in-two AND/OR/NOT circuit for it has an
@@ -148,7 +148,15 @@ validated before install.
   sketch is read as a hint for which count to ask first (one number, checked; it never changes k, and any
   circuit is evaluated on all 64 points before use). Reach on the merged tables of the family: 51 of 65
   (E4: 50).
-- **Where E4/E5 stop:** the k >= 14 tail. None of the nine open six-input units we tried was in reach; they
+- **E6 (3 Dec): the weight line, measured instead of guessed.** E5 refused four fresh six-input units as
+  "too heavy to check" although it held the value, the floor and the circuit. Others merged all four within
+  about an hour, two of them on the same engine text. We compiled both of those merged files and our own four
+  on lily: ours peaked at 5.1 to 7.8 GB in 56 to 170 s, lighter than the merged ones (8.7 GB, and one that
+  passed the official check was killed at our 12 GB cap). E6 changes only the GO line on this family: a file
+  is sent when its estimate is within 8 GB and 300 s of local check time, anchored on those compiled files.
+  Lesson: set a generator's own refusal line from files that actually compiled (yours and merged ones),
+  not from a model; ours was too cautious by about a third.
+- **Where E4 to E6 stop:** the k >= 14 tail. None of the nine open six-input units we tried was in reach; they
   need a 13-gate floor that is too heavy to emit. Other contributors' engines are closing those.
 - **Per-node limits (wrapper):** on daisy (aarch64) kissat ran about 4.2x slower than on lily, so a miss would
   pass a 600 s limit and never be cached. There the wrapper gives the pre-check 1200 s and runs all nine
