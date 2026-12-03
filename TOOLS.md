@@ -8,11 +8,11 @@ deterministic loop around the agent (see
 written by a separate Claude (Fable) session on lily from briefs we wrote, then reviewed and
 validated before install.
 
-| tool | kind | status (1 Dec 2026, evening) |
+| tool | kind | status (3 Dec 2026, early morning) |
 |---|---|---|
 | gen_not1 (V1 to V5) | agent: proof generator | V5 installed 30 Nov (V4's engine plus a GO/NO-GO verdict) |
 | gen_rep (R1 to R5) | agent: proof generator | R5 installed 1 Dec (credit comment below the import); R1 never used |
-| gen_val7 (E1 to E3) | agent: proof generator | E3 installed 1 Dec (adds six-input "NOT gates save nothing" rows) |
+| gen_val7 (E1 to E5) | agent: proof generator | E5 installed 2 Dec late: six-input exact-size rows on any table (E4), circuit search split by NOT count (E5) |
 | gen_floor (F1 to F5) | agent: proof generator | F5 installed 1 Dec: a proven faster step for rows with NOT at K = 10 (our own proof text) |
 | certgen (U1.2) | agent: one front door to the generators | U1.2 installed 1 Dec evening: routes side-table value units to gen_value; advice and the wrapper call it (the separate fast-path lane was retired 1 Dec: it leased one unit in three days, as other fleets take those rows within minutes) |
 | gen_value (Q1) | agent: proof generator | installed 1 Dec evening: value units on 5x5 and 6x6 side tables |
@@ -113,7 +113,7 @@ validated before install.
   matters where only a large core works: the full 6x6 core of L-meta-67825 took over 60,000 states
   with 128 pairs and 605 with all 243.
 
-### gen_val7: exact sizes on few inputs, and "NOT gates don't help" rows (E1 to E3)
+### gen_val7: exact sizes on few inputs, and "NOT gates don't help" rows (E1 to E5)
 - **Rows:** value units "The 7-input function with table T has an AND/OR/NOT circuit of fan-in two
   with at most VALUE gates, and none smaller" (the desk's largest pool on 30 Nov), and (E2)
   "Increasing seven-input function with table T: each fan-in-two AND/OR/NOT circuit for it has an
@@ -131,6 +131,27 @@ validated before install.
 - **A brief we got wrong:** we pointed the toolsmith at a Discussion describing seven-input files;
   none had merged yet, and the "row law" it described was not what the merged files do. The tool
   was built from merged six-input files instead.
+- **E4 (2 Dec): six-input exact-size rows on any table.** E3 answered "unsupported" on tables that are
+  neither monotone nor the NOT of one. E4 adds those, with the same engine text (about 140 merged files of
+  the family already run it on such tables) plus the pair rows and prime-cube cover of merged
+  V_meta_126482__k10 (TheoN70, #140339), credited below the import. The floor half refutes k - 1 gates;
+  the circuit half is the engine's own search at k, then a SAT call. Every limit is a step or conflict
+  count and the clock is never read, so the same record gives the same verdict and bytes on a quiet or a
+  busy machine, and a NO-GO can be cached. Every answer E3 gave is unchanged, byte for byte.
+- **E5 (2 Dec, late): the circuit search split by the number of NOT gates.** E4 asked the solver once
+  for "a k-gate circuit with NOT" (about 8 minutes when it found nothing). E5 asks the same question
+  briefly, then "exactly 2 NOT gates" with four seeds, then exactly 1, 3, 0 and 4 or more, up to four
+  solver processes at once. A miss ends in 200 to 270 s on lily instead of 480 to 670 s. Fixing the NOT
+  count found circuits the single call had not, and whether a run finds one depends on the seed, not only
+  the question, hence several short seeded runs rather than one long one. A NOT count named in the desk's
+  sketch is read as a hint for which count to ask first (one number, checked; it never changes k, and any
+  circuit is evaluated on all 64 points before use). Reach on the merged tables of the family: 51 of 65
+  (E4: 50).
+- **Where E4/E5 stop:** the k >= 14 tail. None of the nine open six-input units we tried was in reach; they
+  need a 13-gate floor that is too heavy to emit. Other contributors' engines are closing those.
+- **Per-node limits (wrapper):** on daisy (aarch64) kissat ran about 4.2x slower than on lily, so a miss would
+  pass a 600 s limit and never be cached. There the wrapper gives the pre-check 1200 s and runs all nine
+  solver questions at once; on lily it stays 600 s with four at a time.
 
 ### gen_floor: floors "no circuit of at most K gates" (F1 to F4)
 - **Rows:** one-a-side floors ("no AND/OR circuit of fan-in two with at most K gates represents the a
@@ -314,6 +335,9 @@ validated before install.
 - A one-screen status per node, safe for `watch`: current unit, recent units and how each ended,
   non-routine events, the agent's last narration lines. Everything from the VM is stripped of
   control characters before printing, so agent text cannot inject terminal escape sequences.
+- **A bug (fixed 3 Dec):** "how it ended" searched the whole session log for `pnp-push <unit>`, but the
+  wrapper's own opening prompt names that command, so every unit released without a pull request also
+  showed "submitted via pnp-push". It now reads only commands the agent actually ran.
 
 ### Ledger and peer notes (host)
 - The ledger rebuilds a human-readable results file from every session log. Peer notes copy each
@@ -329,6 +353,10 @@ validated before install.
   verdict says the step was withdrawn or was already checked from someone else's file ("no second file
   of it is judged"); every other refusal is left for a person. Verdicts come from several desk bot
   accounts (an intake account and numbered landers), which our first version missed.
+- **Since 3 Dec it leaves two cases open:** a pull request someone other than us reopened (the desk and its
+  delegate reopened raced ones; our first version closed them again), and a leased pull request refused with
+  "no second file judged" (the desk credits a leased proof that passes even when another PR merged first).
+  A test feeds both cases through a stubbed `gh`.
 - **pnp-gh-status:** one screen for all our recent and open pull requests: counts by state (merged,
   landed by the desk, accepted, pending, refused by reason, stood down), acceptance rate, oldest
   pending, the points still pending, and our place on the public board against the p90 line.
@@ -428,6 +456,23 @@ validated before install.
    UTC times (grant, our PR, the other PR) and no lease ids; that is what they asked for.
 4. **Silent caps hide data.** Our peer-notes copy stopped at 500 files without saying so; newer notes never
    reached the other node. Check that a copy's count is not a round number.
+
+## 8. Lessons (3 Dec)
+
+1. **A lease wins, again, and losing a race is credited.** For L-meta-130722 the desk merged our leased pull
+   request and closed an unleased one for the same unit that the check had accepted earlier. The desk also
+   said that leased proofs the check accepted, but whose pull request closed because another merged first,
+   are credited after a lease check and need not be reopened.
+2. **Your own automation can undo the desk.** Our auto-close re-closed pull requests the desk had reopened.
+   Before closing anything automatically, check who last changed its state.
+3. **Cap the families no tool covers.** An agent spent 55 minutes and 7.5 CPU-hours of SAT and annealing on
+   a six-input "at most 13 gates, at most one NOT gate" unit (L-meta-133972) that no generator supports,
+   until the watchdog stopped it; by our rough count that family gave 3 pull requests from about 138 units in two days. The advice
+   now gives such units 10 minutes, then a release with whatever bound was found, and the route banked.
+4. **Status text can lie by quoting the prompt.** Matching a command name anywhere in a session log matches
+   the instructions too; match only the commands the agent ran.
+5. **Measure the slow node separately.** A timeout tuned on one machine silently turned every miss on the
+   other into an uncacheable timeout.
 
 ## License
 
