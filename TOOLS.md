@@ -15,7 +15,7 @@ validated before install.
 | gen_val7 (E1 to E6) | agent: proof generator | E6 installed 3 Dec: weight line set from compiled files (8 GB, 300 s); E5: circuit search split by NOT count; E4: six-input exact sizes on any table |
 | gen_floor (F1 to F5) | agent: proof generator | F5 installed 1 Dec: a proven faster step for rows with NOT at K = 10 (our own proof text) |
 | certgen (U1.4) | agent: one front door to the generators | U1.4 installed 3 Dec: routes two six-input shapes to gen_six; U1.2 (1 Dec evening) routes side-table value units to gen_value; advice and the wrapper call it (the separate fast-path lane was retired 1 Dec: it leased one unit in three days, as other fleets take those rows within minutes) |
-| gen_six (S1) | agent: proof generator | installed 3 Dec: two mechanical six-input shapes, no solver |
+| gen_six (S1, S2) | agent: proof generator | S2 installed 4 Dec: adds a circuit search (one kissat, limited by conflicts) for six-input "find a circuit of at most 12 gates" rows; S1 (3 Dec): two mechanical six-input shapes |
 | gen_value (Q1) | agent: proof generator | installed 1 Dec evening: value units on 5x5 and 6x6 side tables |
 | gen_tensor (W1) | agent: proof generator | installed 1 Dec, before any tensor unit was posted |
 | two_lit_synth | agent: exact synthesis | installed |
@@ -269,6 +269,24 @@ validated before install.
   half an hour, each with one to three open pull requests), so its value is speed and session time, not new
   units.
 
+### gen_six S2: a circuit search for six-input "at most 12 gates" rows (installed 4 Dec)
+- **Rows:** "Find a circuit of at most K gates for six-input table T" with K at most 12, whose sketch names
+  no circuit. On 4 Dec the desk posted 704 of these; others landed hundreds overnight while our pre-screen
+  released them, because our agents had found none by hand.
+- **How:** it asks a SAT solver (kissat, one process, one core, under 100 MB) for a circuit with exactly two
+  NOT gates first: 58 of 59 merged circuits of this family had exactly two. The search runs in pieces of
+  100,000 solver conflicts with different seeds, up to a fixed total. Every limit is a number of conflicts,
+  not seconds, so a "no" is repeatable and can be cached. A circuit the solver returns is re-run on all 64
+  inputs before any file is written.
+- **Validation:** on 20 fresh tables used for no design choice, 13 found within 600,000 conflicts (6 within
+  100,000); 0 false finds in 39 (each re-checked by the project's format rules, a statement comparison, an
+  independent gate replay and a compile, 3 to 8 s and under 600 MB each); 0 of 12 old tail rows.
+- **Where it runs:** the wrapper calls it before any session on these rows: 600,000 conflicts on the faster
+  node (about a minute for a "no"), 250,000 on the slower one (about two to five minutes). A "no" is cached
+  per unit, install and limit; a stopped or failed search is never cached.
+- **Not searched:** "at most 11 gates". Two independent exhaustive searches by other contributors (#179962,
+  #179768) found no table in the 4 Dec batch with an 11-gate circuit, so those rows are false.
+
 ### Measured and not built: a finder for "one NOT gate saves two gates" (3 Dec)
 - **Rows:** six-input witness units asking for a circuit with at most one NOT gate that beats a merged
   monotone optimum by 2 or 3 gates. About 70 were open on 3 Dec.
@@ -326,8 +344,14 @@ validated before install.
 - Before any agent session the wrapper releases units whose outcome we already know:
   - dead-family ids, plus title shapes nobody has certified (candidate-family graphs, general-n
     statements, eight-input vertex cover with parity outputs, the six-input monotone "False:" side,
-    ten-vertex C4-free rows, and six-input "find a circuit of at most 11 or 12 gates" rows, which no one
-    had found in about eight tries; these last two since 3 Dec, to be undone if anyone lands one);
+    ten-vertex C4-free rows, and six-input "find a circuit of at most 11 gates" rows, shown false by
+    exhaustive searches (#179962); "at most 12 gates" rows go to gen_six S2 first instead, since 4 Dec);
+  - since 4 Dec: any unit worth the desk's full 14,400 points (about 200 of our sessions on them sent no
+    proof), unless the desk reserved it for us; the projective-plane rectangle covers (21 by 21, 25 by 30,
+    31 by 31) and Res(⊕) refutation sizes on pigeonhole formulas (open problems, still worth sessions if
+    their points drop); six-by-six one-NOT find rows at 13 or 14 gates (none of ours landed; the best
+    found was 15 or 16); and exact-minimum rows "An optimal N-gate circuit ... for six-input table T"
+    (they need a lower bound; none of the 68 dealt to us was landed by anyone);
   - the refute side of "Can one NOT gate shorten edge detection" rows, when the positive twin is on
     main, checked on the desk, has an open pull request, or is not listed (it can't be taken, only banked);
   - units either node released before (the other node's notes count once they name the unit), unless the
@@ -352,6 +376,21 @@ validated before install.
 - Dry run on units re-dealt on 1 Dec: a unit dealt five times, and one the other node had already given
   up on, are now released with no session. Three whose last release came before a certgen routing update
   get one more session each.
+
+### Prefetch and prove-only polling (wrapper, since 4 Dec)
+- **The problem:** each worker sat idle about a third of the time, between sessions. Only about 4% of the
+  units the desk dealt us were worth a session (the rest were released by the pre-screen above), so
+  finding the next one took about a dozen minutes of polling.
+- **Prefetch:** while a session runs, the worker polls the desk in the background, screens each unit the
+  same way, and keeps the first one that would get a session, renewing its lease every 4 minutes. It works
+  in its own small checkout (`tools/` only), so the session's tree never sees another unit's files; that
+  checkout is read-only inside the sandbox. When the session ends the kept unit starts at once; the time it
+  waited is not counted against its session budget, but the desk's own deadline still runs from when the
+  lease was taken. One unit per worker, so each worker holds at most two leases at a time.
+- **Prove units only:** the poll asks the desk for prove units. In the 3 hours before the change, refute and
+  value units were about 45% of what we were dealt and led to no session.
+- **Supply:** on 4 Dec about 97% of the units the desk could deal were in families we release, so slots can
+  still be idle; prefetching hides the search, it does not add units.
 
 ### Two workers per node (wrapper and agent, since 3 Dec)
 - **What:** each VM runs two identical workers (four in all), each with its own service, its own
