@@ -8,7 +8,7 @@ deterministic loop around the agent (see
 written by a separate Claude (Fable) session on lily from briefs we wrote, then reviewed and
 validated before install.
 
-| tool | kind | status (3 Dec 2026, early morning) |
+| tool | kind | status (3 Dec 2026, evening) |
 |---|---|---|
 | gen_not1 (V1 to V5) | agent: proof generator | V5 installed 30 Nov (V4's engine plus a GO/NO-GO verdict) |
 | gen_rep (R1 to R5) | agent: proof generator | R5 installed 1 Dec (credit comment below the import); R1 never used |
@@ -21,6 +21,7 @@ validated before install.
 | two_lit_synth | agent: exact synthesis | installed |
 | exactmin | agent: exact synthesis | installed with gen_rep R3, for value steps |
 | pick-time generator | wrapper: work selection | retired 1 Dec: 8 leases in about 145 tries over three days, as the desk stopped dealing its rows |
+| two workers per node, heavy (search and Lean locks), Lean first | wrapper + agent: scheduling | live since 3 Dec evening on both nodes |
 | spiral guard (watchdog + judge), 5 min grace | wrapper: supervision | both act (judge only on two STOPs in a row); grace since 1 Dec |
 | pnp-push, outbox, mirror, GitHub read proxy | agent + host: submission | live; no GitHub token in the VM since 30 Nov; one send path since 1 Dec (PR broker and pnp-not.sh retired) |
 | certgen-install, certgen-scan | host: generator installs | live since 1 Dec |
@@ -336,9 +337,35 @@ validated before install.
   of roughly 180 dealt. Every one cost a 3-10 minute paid session that ended in the same release. The
   sessions were how we learned the answers; once an answer is settled, an `if` statement is enough.
 - A one-NOT refute unit whose twin is free still gets a session, since gen_not1 may prove the twin.
+- Since 3 Dec, a unit either node released as false is released again with no session, whatever was
+  installed since. The first version skipped any outcome line containing "BANK", meant for held proofs; an
+  agent that refuted a unit by proving its twin wrote that the twin proof was "BANKED", so the same unit
+  got a second paid session (L-meta-130990). The one exception: a one-NOT refute unit whose twin is free
+  and whose generator is newer than the release.
 - Dry run on units re-dealt on 1 Dec: a unit dealt five times, and one the other node had already given
   up on, are now released with no session. Three whose last release came before a certgen routing update
   get one more session each.
+
+### Two workers per node (wrapper and agent, since 3 Dec)
+- **What:** each VM runs two identical workers (four in all), each with its own service, its own
+  hard-linked checkout and its own sessions, under one shared memory cap (RAM minus 2.5 GB). The design and
+  setup are in the sandbox QUICKSTART, section 2.7.
+- **heavy (agent):** a launcher that every CPU- or memory-heavy program goes through: the generators,
+  certgen, solve, exactmin, two_lit_synth, the SAT solvers on the agent's path, and the agent's own
+  programs over 2 cores or 2 GB. Lean builds take one lock and everything else another, one holder per VM
+  each. A busy lock waits up to 8 minutes, then answers HEAVY BUSY with nothing run; the agent does light
+  work and tries again, and the wait is credited to its clock (at most 60 minutes per unit). Questions that
+  do no work (`--which`, `--help`) never wait, and a nested call inside a held lock passes through.
+- **Lean first (wrapper):** while a Lean check runs in one worker, the other worker's search is paused and
+  then resumed, with the paused time credited. Generators are exempt: their wall-clock deadlines turned a
+  pause into a false NO-GO in testing.
+- **Value pre-check:** the wrapper's own generator run before a session takes the same search lock, so it
+  never competes with the other worker's search.
+- **What went wrong on the first evening:** the HEAVY BUSY message named the holder's whole command, and an
+  agent waited 20 minutes on the other worker's result file; it now names only the worker, unit, program
+  and start time. Waits gave up after 8 minutes a few times in the first hours, mostly behind 15-core
+  searches on daisy.
+- **Not yet known:** whether two workers settle more units per node than one. We will compare a day of each.
 
 ## 3. Supervision
 
@@ -517,6 +544,13 @@ validated before install.
    the instructions too; match only the commands the agent ran.
 5. **Measure the slow node separately.** A timeout tuned on one machine silently turned every miss on the
    other into an uncacheable timeout.
+6. **Two workers need locks the agents cannot see past.** A message that names the other worker's job in full
+   gets acted on as if it were the reader's own; say whose it is and no more.
+7. **Every wait loop needs a way out.** Loops that watch only for a result file never see the guard's note; two
+   sessions idled for 12 minutes on daisy that way. The advice now requires the note in every loop.
+8. **Check every Discussion before asking the desk.** We nudged the desk on a question it had already answered
+   in another contributor's thread. Units we wanted reserved turned out to be in another contributor's earlier
+   request; its reservation had lapsed, so we asked in that same thread rather than beside it.
 
 ## License
 
