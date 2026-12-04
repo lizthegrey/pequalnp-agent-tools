@@ -325,7 +325,9 @@ validated before install.
 ### Pre-screen (wrapper, since 2 Dec)
 - Before any agent session the wrapper releases units whose outcome we already know:
   - dead-family ids, plus title shapes nobody has certified (candidate-family graphs, general-n
-    statements, eight-input vertex cover with parity outputs, the six-input monotone "False:" side);
+    statements, eight-input vertex cover with parity outputs, the six-input monotone "False:" side,
+    ten-vertex C4-free rows, and six-input "find a circuit of at most 11 or 12 gates" rows, which no one
+    had found in about eight tries; these last two since 3 Dec, to be undone if anyone lands one);
   - the refute side of "Can one NOT gate shorten edge detection" rows, when the positive twin is on
     main, checked on the desk, has an open pull request, or is not listed (it can't be taken, only banked);
   - units either node released before (the other node's notes count once they name the unit), unless the
@@ -342,6 +344,11 @@ validated before install.
   agent that refuted a unit by proving its twin wrote that the twin proof was "BANKED", so the same unit
   got a second paid session (L-meta-130990). The one exception: a one-NOT refute unit whose twin is free
   and whose generator is newer than the release.
+- Since 4 Dec, "the earlier outcome held a proof" is read from the outcome line's tags (the words before
+  " | "), not its text. An agent that released `other` and wrote that it had "BANKED" its notes got the
+  unit back seven hours later for an 11-minute session with the same UNSUPPORTED answer (L-meta-133968).
+  That agent also counted an updated solver (exactmin) as a new tool; the advice now defines a new tool
+  the way the wrapper does: a generator on the unit's `certgen --which` route, installed after the release.
 - Dry run on units re-dealt on 1 Dec: a unit dealt five times, and one the other node had already given
   up on, are now released with no session. Three whose last release came before a certgen routing update
   get one more session each.
@@ -402,6 +409,11 @@ validated before install.
 - **A bug (fixed 3 Dec):** "how it ended" searched the whole session log for `pnp-push <unit>`, but the
   wrapper's own opening prompt names that command, so every unit released without a pull request also
   showed "submitted via pnp-push". It now reads only commands the agent actually ran.
+- **Heavy lock line (fixed 4 Dec):** it named the lock's holder from a file that only the `heavy`
+  launcher writes. The wrapper's own value pre-check takes the lock directly, so the status kept naming a
+  search that had ended 19 minutes earlier. It now trusts that file only if a process that really has
+  the lock (not one waiting for it) started before the file was written; otherwise it names that process.
+- Non-routine events from both workers are one list, newest first, each line labelled with its worker.
 
 ### Ledger and peer notes (host)
 - The ledger rebuilds a human-readable results file from every session log. Peer notes copy each
