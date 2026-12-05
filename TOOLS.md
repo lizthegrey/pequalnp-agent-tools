@@ -22,6 +22,7 @@ validated before install.
 | exactmin | agent: exact synthesis | installed with gen_rep R3, for value steps |
 | pick-time generator | wrapper: work selection | retired 1 Dec: 8 leases in about 145 tries over three days, as the desk stopped dealing its rows |
 | two workers per node, heavy (search and Lean locks), Lean first | wrapper + agent: scheduling | live since 3 Dec evening on both nodes |
+| no-session worker (third per node) | wrapper: scheduling | live since 5 Dec on both nodes: generators only, never a session; hands units it cannot settle to an idle session worker |
 | spiral guard (watchdog + judge), 5 min grace | wrapper: supervision | both act (judge only on two STOPs in a row); grace since 1 Dec |
 | pnp-push, outbox, mirror, GitHub read proxy | agent + host: submission | live; no GitHub token in the VM since 30 Nov; one send path since 1 Dec (PR broker and pnp-not.sh retired) |
 | certgen-install, certgen-scan | host: generator installs | live since 1 Dec |
@@ -418,7 +419,8 @@ validated before install.
   (at most 5 minutes). It was 30 seconds, which cost throughput every time the desk restarted.
 - **Supply decides the rest:** with sessions rarely needed, the limit is how fast the desk deals and how
   much of what it deals is in reach. A third worker per node was considered and not added: the workers
-  were waiting on the desk, not on each other.
+  were waiting on the desk, not on each other. On 5 Dec we added a third worker of a different kind, one
+  that never runs a session (below).
 
 ### Two workers per node (wrapper and agent, since 3 Dec)
 - **What:** each VM runs two identical workers (four in all), each with its own service, its own
@@ -440,6 +442,23 @@ validated before install.
   and start time. Waits gave up after 8 minutes a few times in the first hours, mostly behind 15-core
   searches on daisy.
 - **Not yet known:** whether two workers settle more units per node than one. We will compare a day of each.
+
+### A no-session worker (wrapper, since 5 Dec)
+- **Why:** when the desk deals again after a dry spell, units a generator settles in seconds come in
+  bursts, and other fleets take them within minutes. If both workers are in long sessions, nobody on the
+  node is polling. A third worker per node that only ever runs the generators keeps taking those units
+  while the other two think, for almost no CPU and no model tokens.
+- **What:** the same wrapper as a third service, with a flag that forbids sessions, its own hard-linked
+  checkout, and a lower CPU priority. It polls, pre-screens and runs the no-session generators like the
+  others, and sends what they settle.
+- **A unit it cannot settle** goes to a session worker that is idle right now (no session running,
+  nothing queued); that worker renews the lease and starts it on its next loop. Only if both are busy does
+  it release the unit. Releasing is the last resort because the desk does not deal a unit back to the same
+  handle for about an hour, which would also keep it from our session workers.
+- **The rest of the tooling counts it:** the host pause command waits for every running worker, the
+  status screen labels it as the no-session worker and counts its hand-offs and releases.
+- **Known gap:** a session worker can pick up its own unit in the seconds after a hand-off; the handed unit
+  then waits unrenewed until that session ends and may lapse. We judged that rare enough to accept.
 
 ## 3. Supervision
 
@@ -486,6 +505,10 @@ validated before install.
   listed. An idle worker shows how long it has been idle (since its last session or send), whether the node
   is in dry pace, and the desk's last answer, instead of the previous session's narration. Desk restarts
   ("restarted while answering") are routine and not shown.
+- **Dealt is not idle (5 Dec):** a worker that has been dealt a unit since its last real work, and is
+  handling it with no session (a generator run, a send waiting on the outbox), shows that unit and its
+  latest log line instead of "idle". The first version also showed units released at once as busy; a
+  release (or a hand-off) now ends a unit like a session or a send does.
 
 ### Ledger and peer notes (host)
 - The ledger rebuilds a human-readable results file from every session log. Peer notes copy each
@@ -509,7 +532,11 @@ validated before install.
   A test feeds both cases through a stubbed `gh`.
 - **pnp-gh-status:** one screen for all our recent and open pull requests: counts by state (merged,
   landed by the desk, accepted, pending, refused by reason, stood down), acceptance rate, oldest
-  pending, the points still pending, and our place on the public board against the p90 line.
+  pending, the points still pending, and our place on the public board.
+- **Desk summary (5 Dec):** the combined status command now starts with one line from the desk's public
+  board: units offerable now by kind, and how many listed units are held back and why (at a holder's cap,
+  reserved, held by the desk, waiting on a twin, resting, or with a pull request open), plus open gaps.
+  It shows at a glance whether idle workers mean a dry desk or a filter of ours.
 
 ### merged-file census (host, since 1 Dec)
 - Once a day, every file merged into the proofs repository in the last 24 hours, grouped by FAMILY (file kind,
@@ -537,9 +564,16 @@ validated before install.
   sends "reserved" units only if the supervisor has listed the desk's grant (and the desk row does not
   say otherwise; the PR body cites the grant), and replaces the file on one of our open PRs
   ("repush", host queue only) after an intake refusal. One run at a time; a 21-case table test.
+- **Slow pushes (fixed 5 Dec):** the outbox repository borrows objects from the upstream mirror (git
+  alternates), and git used the mirror's bitmap index for the push, walking the whole fork history to
+  send a one-file commit: 4.5 minutes a push, during which other sends queued. Turning bitmaps off for
+  the outbox's own pushes took it to 2 seconds. Keep the bitmap for the mirror's serving side only.
 - **upstream mirror + git daemon (host, since 30 Nov):** a mirror of upstream `main`, refreshed
   every two minutes and repacked with a bitmap index, served read-only on the VM bridge. The VM's
-  `upstream` remote points there; it reaches no GitHub host for git.
+  `upstream` remote points there; it reaches no GitHub host for git. Since 5 Dec git's automatic
+  housekeeping is off in the mirror: it started a second repack beside ours, and the two together were
+  killed for memory about 65 times a day on daisy. Stale temporary pack files from killed runs are deleted
+  before each repack.
 - **GitHub API read proxy (host, since 30 Nov):** part of the same host proxy that adds the model
   API key. `gh` in the VM sends plain HTTP through a Unix socket and a relay; requests for
   api.github.com pass only as GET/HEAD or GraphQL queries (no mutations), with the VM's placeholder
@@ -652,6 +686,30 @@ validated before install.
    falls back to the last good answer for a batch that still fails.
 5. **When the desk is the limit, spend requests well.** Most requests went on units released at once. Pacing
    by what the last answer said (fast while dealing, slow when dry) did more than adding workers would have.
+
+## 10. Lessons (5 Dec)
+
+1. **A kernel check can run out of memory well inside its time limit.** L-clb-306 was one `decide +kernel`
+   over a sum of 25^4 terms. It failed on the official runner twice, which we first read as a timeout; run
+   locally it was killed at 17 GB after 8 minutes. Splitting it into 25 `decide +kernel` lemmas, one per value
+   of the outer variable, joined by `fin_cases` and `Finset.sum_congr`, checks in 564 s at 8.1 GB peak: the
+   kernel frees memory between declarations. A faster or smaller proof goes up as a new commit on the same
+   pull request.
+2. **"Rejected (statement)" can be the desk's statement.** L-clb-322's statement, copied verbatim from the
+   desk, used a pattern-matching lambda (`fun (t, u) => ...`), which Lean compiles to an auxiliary `match`
+   definition that the statement checker refuses. No proof file could pass. We reported it and the desk
+   restated the unit (as L-clb-396) and earmarked it for us. When a refusal names the statement, compare
+   your statement with the desk row before rewriting the proof.
+3. **Housekeeping you did not schedule still runs.** Git's automatic gc and maintenance ran inside a mirror
+   we repack ourselves; turn automatic housekeeping off anywhere a script owns repacking.
+4. **Mixed architectures, one upgrade.** Our nodes are x86-64 and ARM64. Upgrading the agent CLI in both
+   VMs, we fetched each platform's binary, checked it against the release manifest's checksum for that
+   platform, copied it in, and switched the link last, keeping the old versions for rollback. Generators
+   with a native core need a build per architecture; ours that ship one for x86-64 only stay off the ARM node.
+5. **Give the host back cleanly.** One node is also a person's desktop. A host command now pauses a node:
+   no new units, the current ones finish (sessions keep their time to write notes), every unit still held
+   is released, host timers stop and the VM shuts down; resume reverses it. Without the release step the
+   held leases would sit until they expired.
 
 ## License
 
