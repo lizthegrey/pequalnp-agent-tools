@@ -573,7 +573,20 @@ validated before install.
   `upstream` remote points there; it reaches no GitHub host for git. Since 5 Dec git's automatic
   housekeeping is off in the mirror: it started a second repack beside ours, and the two together were
   killed for memory about 65 times a day on daisy. Stale temporary pack files from killed runs are deleted
-  before each repack.
+  before each repack. Also since 5 Dec the repack runs in its own unit with no time limit: on daisy (ARM) a
+  full single-threaded repack outran the fetch service's 30-minute timeout every time, so the fetch only ran
+  once per kill, the mirror went 30 minutes stale and the VM's 15-second STOP-notice check timed out. Now the
+  fetch runs every 2 minutes whatever the repack is doing, and once a bitmap exists the repack is geometric
+  (merges only the small packs).
+- **Memory cap on local checks (since 5 Dec):** every Lean build in the VM, the agents' and the wrapper's own,
+  is held to the official checker's memory limit (runner RAM minus 3 GB: 12.9 GB on its 16 GB runners).
+  Sessions run in a user namespace with no systemd bus, so the cap is a watcher around `lake` and `lean`: the
+  build runs in its own process group, whose proportional resident memory (PSS, which counts the mapped
+  Mathlib files as the official cgroup does, and counts a page shared by several Lean processes once) is read
+  every second; past the cap the group is ended with a MEMORY CAP message. The official runner swaps past its
+  cap instead, and a file that only passes by swapping crawls to the time limit, so ours is the stricter rule.
+  Tested on L-clb-306: the one-decide file was ended at 12.9 GB after 3 minutes; the split file passed
+  untouched in 568 s at 8.1 GB.
 - **GitHub API read proxy (host, since 30 Nov):** part of the same host proxy that adds the model
   API key. `gh` in the VM sends plain HTTP through a Unix socket and a relay; requests for
   api.github.com pass only as GET/HEAD or GraphQL queries (no mutations), with the VM's placeholder
@@ -694,7 +707,8 @@ validated before install.
    locally it was killed at 17 GB after 8 minutes. Splitting it into 25 `decide +kernel` lemmas, one per value
    of the outer variable, joined by `fin_cases` and `Finset.sum_congr`, checks in 564 s at 8.1 GB peak: the
    kernel frees memory between declarations. A faster or smaller proof goes up as a new commit on the same
-   pull request.
+   pull request. Our local checks now enforce the official memory limit (section 4), so such a file is
+   caught here before it is sent.
 2. **"Rejected (statement)" can be the desk's statement.** L-clb-322's statement, copied verbatim from the
    desk, used a pattern-matching lambda (`fun (t, u) => ...`), which Lean compiles to an auxiliary `match`
    definition that the statement checker refuses. No proof file could pass. We reported it and the desk
@@ -706,7 +720,10 @@ validated before install.
    VMs, we fetched each platform's binary, checked it against the release manifest's checksum for that
    platform, copied it in, and switched the link last, keeping the old versions for rollback. Generators
    with a native core need a build per architecture; ours that ship one for x86-64 only stay off the ARM node.
-5. **Give the host back cleanly.** One node is also a person's desktop. A host command now pauses a node:
+5. **A time limit on a job that feeds a safety check is a safety bug.** The mirror's timeout killed its own
+   repack every 30 minutes; the visible symptom was a status line reading "desk: note", which was the VM
+   failing to read the STOP notice. Status screens should name that failure, not truncate it.
+6. **Give the host back cleanly.** One node is also a person's desktop. A host command now pauses a node:
    no new units, the current ones finish (sessions keep their time to write notes), every unit still held
    is released, host timers stop and the VM shuts down; resume reverses it. Without the release step the
    held leases would sit until they expired.
