@@ -387,10 +387,38 @@ validated before install.
   checkout is read-only inside the sandbox. When the session ends the kept unit starts at once; the time it
   waited is not counted against its session budget, but the desk's own deadline still runs from when the
   lease was taken. One unit per worker, so each worker holds at most two leases at a time.
-- **Prove units only:** the poll asks the desk for prove units. In the 3 hours before the change, refute and
-  value units were about 45% of what we were dealt and led to no session.
+- **Prove units first:** the poll asks the desk for prove units. In the 3 hours before the change, refute and
+  value units were about 45% of what we were dealt and led to no session. When the desk has no prove units
+  left (evening of 4 Dec) the poll alternates prove and plain requests, so new families still reach the
+  pre-screen; we go back to prove only when prove supply returns.
 - **Supply:** on 4 Dec about 97% of the units the desk could deal were in families we release, so slots can
   still be idle; prefetching hides the search, it does not add units.
+
+### No-session sends, the picker and the desk pace (wrapper, 4 Dec)
+- **No-session sends:** many units are settled by a deterministic generator alone. Before starting a
+  session, the wrapper runs the decide generator (statements a `decide` proof closes) and then the
+  six-input generator; if one writes a file and the official checker command passes it locally, the
+  wrapper sends it through the same push helper the agents use, with no LLM session at all. A failed
+  check goes to a session as before. On 4 Dec this sent about 170 proofs per node in 6 hours, most of
+  them in seconds; the four workers were idle more than they were busy.
+- **The picker:** every 2 minutes a small program reads the public board, finds rows of the shape the
+  decide generator handles, and the next poll asks for one of them by id. Other fleets usually took them
+  first (1 leased, 32 taken by others in an afternoon), so it adds little while the desk deals plenty.
+- **Desk pace:** every request the wrapper makes to the desk (poll, release; heartbeats excluded) takes a
+  turn under one lock per node, at most one per gap. The gap went 6, 4, 3 and then 2 seconds on 4 Dec,
+  one step at a time while we watched for errors; at 2 s the only errors were the desk restarting. The
+  gap is read from a file on every request, so a change needs no new wrapper. The lock is held by a
+  sleeping process on the monotonic clock: the first version compared wall-clock stamps, and the VM's
+  clock read across CPUs can step back, which skipped waits.
+- **Dry pace:** after a poll that finds nothing, the node marks itself dry and polls once per 15 seconds
+  (instead of each worker waiting out the desk's "ask again in about 300 seconds"); the first poll that
+  gets a unit clears it. A poll that finds nothing at one filter but names a free unit at another is not
+  dry. A new batch is noticed within seconds, at a quarter of the busy request rate.
+- **Desk errors:** a failed desk call is retried after 5 to 10 seconds, doubling while errors continue
+  (at most 5 minutes). It was 30 seconds, which cost throughput every time the desk restarted.
+- **Supply decides the rest:** with sessions rarely needed, the limit is how fast the desk deals and how
+  much of what it deals is in reach. A third worker per node was considered and not added: the workers
+  were waiting on the desk, not on each other.
 
 ### Two workers per node (wrapper and agent, since 3 Dec)
 - **What:** each VM runs two identical workers (four in all), each with its own service, its own
@@ -453,6 +481,11 @@ validated before install.
   search that had ended 19 minutes earlier. It now trusts that file only if a process that really has
   the lock (not one waiting for it) started before the file was written; otherwise it names that process.
 - Non-routine events from both workers are one list, newest first, each line labelled with its worker.
+- **One screen (4 Dec):** the heavy lock sits on the host line; the 6-hour funnel leaves out parts that are
+  zero; sessions under 10 minutes (submitted, released) are counted on the recent-units header rather than
+  listed. An idle worker shows how long it has been idle (since its last session or send), whether the node
+  is in dry pace, and the desk's last answer, instead of the previous session's narration. Desk restarts
+  ("restarted while answering") are routine and not shown.
 
 ### Ledger and peer notes (host)
 - The ledger rebuilds a human-readable results file from every session log. Peer notes copy each
@@ -602,6 +635,23 @@ validated before install.
 8. **Check every Discussion before asking the desk.** We nudged the desk on a question it had already answered
    in another contributor's thread. Units we wanted reserved turned out to be in another contributor's earlier
    request; its reservation had lapsed, so we asked in that same thread rather than beside it.
+
+## 9. Lessons (4 Dec)
+
+1. **Test a new setting the way it runs.** Moving the desk gap into a file, we read it without handling the
+   file being absent; under the wrapper's strict shell mode that killed the reader, the gap came out empty and
+   the workers polled with no gap until the file was created. The tests had not run in that mode. They do
+   now, and an unreadable gap falls back to the default instead of to zero.
+2. **A "lost lease" may be a finished unit.** Lease-gone (410) lines that looked like lost work were units
+   whose own session had already submitted or released them; the wrapper now files those as done.
+3. **Check the repository before blaming your sync.** A batch of units imported a module missing from the
+   repository's main branch. It was not our mirror: no pending pull request had it either, the desk withdrew
+   the batch, and the pre-screen now releases any unit that imports a module main does not have.
+4. **One big query is one big failure.** A status lookup sent one search per open pull request in a single
+   request and failed (HTTP 502) twice in a row; it now sends them in batches of 40, retries each once, and
+   falls back to the last good answer for a batch that still fails.
+5. **When the desk is the limit, spend requests well.** Most requests went on units released at once. Pacing
+   by what the last answer said (fast while dealing, slow when dry) did more than adding workers would have.
 
 ## License
 
