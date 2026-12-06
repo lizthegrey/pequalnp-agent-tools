@@ -18,7 +18,7 @@ validated before install.
 | gen_six (S1, S2) | agent: proof generator | S2 installed 4 Dec: adds a circuit search (one kissat, limited by conflicts) for six-input "find a circuit of at most 12 gates" rows; S1 (3 Dec): two mechanical six-input shapes |
 | gen_ring (R1 to R4) | wrapper: no-session generator | R4 installed 6 Dec: ring graph resolution rows; writes "has" refutations and, since R4, width-4 "no refutation" proofs |
 | gen_fold, gen_nae (fold_f1) | wrapper: no-session generator | installed 6 Dec: not-all-equal clause-list rows (good assignments, minimality, folds) |
-| gen_foldneg (F1) | wrapper: no-session generator | installed 6 Dec evening, not yet routed: "It is false that ... has a fold of at most K clauses" rows |
+| gen_foldneg (F1) | wrapper: no-session generator | installed and routed 6 Dec evening: "It is false that ... has a fold of at most K clauses" rows |
 | gen_walk (W1, W2) | wrapper: no-session generator | W2 installed 6 Dec evening: two-walker "cannot be kept apart" rows, 2 to 64 vertices (W1, afternoon: 30) |
 | gen_col3 (C1) | wrapper: no-session generator | installed and routed 6 Dec evening: given-graph rows with no proper 3-colouring |
 | gen_value (Q1) | agent: proof generator | installed 1 Dec evening: value units on 5x5 and 6x6 side tables |
@@ -336,6 +336,10 @@ validated before install.
 - **Measured:** four of the eight open rows of this shape were written (30 to 35 KB, 7 to 12 s, under 0.9 GB);
   one of them we sent under a lease the same evening. The other four need a case-split template or new
   mathematics. It also re-derives 14 landed rows as a cross-check.
+- **Routing:** the wrapper tries it before a session on rows titled "It is false that: A given list of ...
+  not-all-equal clauses with no good assignment has a fold of at most K clauses". A written proof is checked
+  and sent with no session; exit 5 hands the unit to a session as before. The older wording "has no fold of K
+  or fewer clauses" is not routed.
 
 ### gen_walk: two walkers that "cannot be kept apart" (W1, W2, 6 Dec)
 - **Rows:** "A directed graph on N vertices, M arcs, U and V cannot be kept apart: adding arcs until each vertex
