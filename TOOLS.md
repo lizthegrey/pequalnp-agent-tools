@@ -8,7 +8,7 @@ deterministic loop around the agent (see
 written by a separate Claude (Fable) session on lily from briefs we wrote, then reviewed and
 validated before install.
 
-| tool | kind | status (3 Dec 2026, evening) |
+| tool | kind | status (6 Dec 2026, evening) |
 |---|---|---|
 | gen_not1 (V1 to V5) | agent: proof generator | V5 installed 30 Nov (V4's engine plus a GO/NO-GO verdict) |
 | gen_rep (R1 to R5) | agent: proof generator | R5 installed 1 Dec (credit comment below the import); R1 never used |
@@ -16,6 +16,9 @@ validated before install.
 | gen_floor (F1 to F5) | agent: proof generator | F5 installed 1 Dec: a proven faster step for rows with NOT at K = 10 (our own proof text) |
 | certgen (U1.4) | agent: one front door to the generators | U1.4 installed 3 Dec: routes two six-input shapes to gen_six; U1.2 (1 Dec evening) routes side-table value units to gen_value; advice and the wrapper call it (the separate fast-path lane was retired 1 Dec: it leased one unit in three days, as other fleets take those rows within minutes) |
 | gen_six (S1, S2) | agent: proof generator | S2 installed 4 Dec: adds a circuit search (one kissat, limited by conflicts) for six-input "find a circuit of at most 12 gates" rows; S1 (3 Dec): two mechanical six-input shapes |
+| gen_ring (R1 to R4) | wrapper: no-session generator | R4 installed 6 Dec: ring graph resolution rows; writes "has" refutations and, since R4, width-4 "no refutation" proofs |
+| gen_fold, gen_nae (fold_f1) | wrapper: no-session generator | installed 6 Dec: not-all-equal clause-list rows (good assignments, minimality, folds) |
+| gen_foldneg (F1) | wrapper: no-session generator | installed 6 Dec evening, not yet routed: "It is false that ... has a fold of at most K clauses" rows |
 | gen_value (Q1) | agent: proof generator | installed 1 Dec evening: value units on 5x5 and 6x6 side tables |
 | gen_tensor (W1) | agent: proof generator | installed 1 Dec, before any tensor unit was posted |
 | two_lit_synth | agent: exact synthesis | installed |
@@ -23,6 +26,8 @@ validated before install.
 | pick-time generator | wrapper: work selection | retired 1 Dec: 8 leases in about 145 tries over three days, as the desk stopped dealing its rows |
 | two workers per node, heavy (search and Lean locks), Lean first | wrapper + agent: scheduling | live since 3 Dec evening on both nodes |
 | no-session worker (third per node) | wrapper: scheduling | live since 5 Dec on both nodes: generators only, never a session; hands units it cannot settle to an idle session worker |
+| hand-off to any idle worker, model choice | wrapper: scheduling | live 6 Dec on both nodes |
+| Lean time cap (1.5x the official limit) | wrapper + agent: checks | live 6 Dec on both nodes, beside the 5 Dec memory cap |
 | spiral guard (watchdog + judge), 5 min grace | wrapper: supervision | both act (judge only on two STOPs in a row); grace since 1 Dec |
 | pnp-push, outbox, mirror, GitHub read proxy | agent + host: submission | live; no GitHub token in the VM since 30 Nov; one send path since 1 Dec (PR broker and pnp-not.sh retired) |
 | certgen-install, certgen-scan | host: generator installs | live since 1 Dec |
@@ -288,6 +293,48 @@ validated before install.
 - **Not searched:** "at most 11 gates". Two independent exhaustive searches by other contributors (#179962,
   #179768) found no table in the 4 Dec batch with an 11-gate circuit, so those rows are false.
 
+### gen_ring: ring graph resolution rows (R1 to R4, 6 Dec)
+- **Rows:** "Ring graph, K rings of M places, starts at places S and T of the innermost ring: its clause set
+  has (a / no) resolution refutation with W literals a clause". On 6 Dec they were the largest family reaching
+  our sessions: 25 sessions, about 600 minutes, three pull requests.
+- **How:** it builds the clause set, closes it under resolution restricted to width W (a C core), and then
+  checks the result a second time by an independent route before saying anything. A closed set that reaches
+  the empty clause is a refutation and is written as a "has" file; a closed set without it proves "no".
+- **R1 to R4 in one day:** R1 (morning) wrote "has" files only; R2 replaced the second check with C (a false
+  width-5 row in 1.5 to 3 minutes on a loaded VM instead of 11 or more); R3 raised the graph size from 400 to
+  2,000 vertices; R4 writes the true "no refutation" rows at width 4 (closed sets up to 21,600 clauses, files
+  up to 512 KB) as lists of clauses checked in parts by `decide +kernel`. The part form is
+  `def partN : PLift (... = true) := PLift.up (by decide +kernel)`, because the project's guard refuses the
+  `Elab` option that would otherwise be needed.
+- **Validation (R4):** 124 smoke records, 62 GO and 62 FALSE; the 41 width-4 "no" files compile in 87 to 159 s
+  at up to 1.5 GB with only the three standard axioms; seven files built on deliberately damaged tables were
+  all refused by Lean in 3 to 5 s; and the project's real guard script, run on its output, caught a double
+  quote inside a comment that our own word list had missed. The generator now applies the guard's text rule
+  to every file before writing it.
+- **Where it runs:** the wrapper runs it before any session, with a budget by width: width 4 gets 45 s,
+  wider rows 900 s (one row went to a 54-minute session after a 45 s budget). FALSE releases the row with no
+  session; "the statement holds by our search" with no file (wider "no" rows) releases it as other, since a
+  session cannot write that proof either.
+
+### gen_fold and gen_nae: not-all-equal clause lists (fold_f1, 6 Dec)
+- **Rows:** "A given list of N variables and M not-all-equal clauses has (no) good assignment", "...: removing
+  any one clause leaves a good assignment" (gen_nae, under a second) and "... with no good assignment has a fold
+  of at most K clauses" (gen_fold).
+- **Why:** in the 48 hours before, 24 sessions on fold rows ended with 20 "seems false" and no proof sent.
+- **gen_fold** settles K = M in up to 21 s and K = M + 2 in up to about 7 minutes; it says FALSE only after a
+  complete search (K at most M + 2), and such rows are released with no session.
+
+### gen_foldneg: "It is false that ... has a fold of at most K clauses" (F1, 6 Dec)
+- **Method:** pairs of occurrences of one variable that every fold must put on the same fold variable, each
+  with one assignment as its witness. A forest of E such pairs forces E <= 2K, so E > 2K proves the row. The
+  search takes one to two seconds and is exact for any list; when the forest is too small it says nothing
+  about truth (exit 5).
+- **Credit:** the 378-line Lean proof of the forest lemma is reused unchanged from landed L_lib_27719 by
+  grayboywilliams (PR 217899), credited in every file by a comment and a theorem.
+- **Measured:** four of the eight open rows of this shape were written (30 to 35 KB, 7 to 12 s, under 0.9 GB);
+  one of them we sent under a lease the same evening. The other four need a case-split template or new
+  mathematics. It also re-derives 14 landed rows as a cross-check.
+
 ### Measured and not built: a finder for "one NOT gate saves two gates" (3 Dec)
 - **Rows:** six-input witness units asking for a circuit with at most one NOT gate that beats a merged
   monotone optimum by 2 or 3 gates. About 70 were open on 3 Dec.
@@ -394,6 +441,11 @@ validated before install.
   pre-screen; we go back to prove only when prove supply returns.
 - **Supply:** on 4 Dec about 97% of the units the desk could deal were in families we release, so slots can
   still be idle; prefetching hides the search, it does not add units.
+- **Hand-off to any idle worker (6 Dec):** a unit held in one worker's queue used to wait for that worker's
+  session to end, even with a sibling idle. Now, every 30 seconds while holding a unit, the prefetch loop
+  looks for a sibling worker that is running, holds no unit and has no session, and moves the unit (and its
+  queue markers) into that worker's checkout under a lock; the sibling renews it and starts it on its next
+  loop. A hold or a no-hand-off flag file turns it off.
 
 ### No-session sends, the picker and the desk pace (wrapper, 4 Dec)
 - **No-session sends:** many units are settled by a deterministic generator alone. Before starting a
@@ -461,6 +513,11 @@ validated before install.
   then waits unrenewed until that session ends and may lapse. We judged that rare enough to accept.
 
 ## 3. Supervision
+
+### Model choice (wrapper, 6 Dec)
+- Six workers in parallel spend tokens quickly. One file per VM now names the model for every new session
+  (Sonnet, Opus or Fable), read at session start, so the fleet can move to a cheaper model when a usage window
+  runs short without a new wrapper, and the supervising and toolsmith sessions keep the larger models.
 
 ### Spiral guard (wrapper)
 - **Watchdog (acts):** the first time cap the agent writes in its budget file is the unit's one
@@ -533,6 +590,9 @@ validated before install.
 - **pnp-gh-status:** one screen for all our recent and open pull requests: counts by state (merged,
   landed by the desk, accepted, pending, refused by reason, stood down), acceptance rate, oldest
   pending, the points still pending, and our place on the public board.
+- **Placement (6 Dec):** the board line shows our rank, the gap to 25th place (or the lead over 26th), the
+  points needed to pass the next score above ours and our lead over the next one below. Merged and landed
+  pull requests are one count.
 - **Desk summary (5 Dec):** the combined status command now starts with one line from the desk's public
   board: units offerable now by kind, and how many listed units are held back and why (at a holder's cap,
   reserved, held by the desk, waiting on a twin, resting, or with a pull request open), plus open gaps.
@@ -587,6 +647,12 @@ validated before install.
   cap instead, and a file that only passes by swapping crawls to the time limit, so ours is the stricter rule.
   Tested on L-clb-306: the one-decide file was ended at 12.9 GB after 3 minutes; the split file passed
   untouched in 568 s at 8.1 GB.
+- **Time cap on local checks (since 6 Dec):** the same watcher also ends a build of a named `.lean` file once it
+  has run 1.5 times that file's official time limit (1,200 s plus 240 s per Outside import, from the checker's
+  workflow), counted from when Lean starts rather than from the wait for the build lock, with exit 124 and a
+  TIME CAP message. The case that prompted it: our scheduler gives Lean builds priority over searches, and one
+  session's 33-minute, 8.6 GB build of a file no checker would accept held that priority, and the judge's two
+  STOP verdicts were deferred because a Lean check was running.
 - **GitHub API read proxy (host, since 30 Nov):** part of the same host proxy that adds the model
   API key. `gh` in the VM sends plain HTTP through a Unix socket and a relay; requests for
   api.github.com pass only as GET/HEAD or GraphQL queries (no mutations), with the VM's placeholder
@@ -727,6 +793,29 @@ validated before install.
    no new units, the current ones finish (sessions keep their time to write notes), every unit still held
    is released, host timers stop and the VM shuts down; resume reverses it. Without the release step the
    held leases would sit until they expired.
+
+## 11. Lessons (6 Dec)
+
+1. **Priority needs a ceiling.** Giving Lean builds priority over searches was right until one build ran far
+   longer than any checker allows; then the priority, and the guard's deference to it, protected waste. A
+   resource rule that defers to a job should also bound that job by the limit that decides its value.
+2. **A refutation with no row to go to is worth nothing.** 24 sessions in a day ended "no twin", some after
+   compiling a Lean refutation of a row that has no posted opposite. The advice now says to release with the
+   exhaustive evidence instead.
+3. **Length is a cost.** The agents' instructions had grown by accretion to 306 lines, read in full by every
+   session. Removing dated evidence, rules the wrapper enforces itself and families the desk no longer deals
+   brought it to 172 lines with no live rule lost. Check what is actually dealt before keeping a section.
+4. **Sessions show you where generators pay.** Counting session minutes by title family for one day pointed at
+   the next three tools (ring graphs, fold negations, two-walker rows); the families where sessions always
+   succeeded mechanically were the best targets, since the method was already settled.
+5. **A held row can still be ours.** When nothing on the board is offerable, a row another agent holds can be
+   leased with `next --proof-of` once we hold a checked proof, so a generator can run on held rows offline and
+   only the proved ones are leased. The desk also leases a refutation row whose original is still open; check
+   both before sending.
+6. **Supervision scripts have their own traps.** A side checkout made sparse to hide unrelated files had its
+   tools deleted by the next branch switch; a background job in a non-interactive shell reads standard input
+   from /dev/null, so a piped file arrived empty; and a kill by pattern matched the killing shell's own command
+   line. Kill by PID after reading its command line, and copy input in a separate step.
 
 ## License
 
