@@ -19,6 +19,8 @@ validated before install.
 | gen_ring (R1 to R4) | wrapper: no-session generator | R4 installed 6 Dec: ring graph resolution rows; writes "has" refutations and, since R4, width-4 "no refutation" proofs |
 | gen_fold, gen_nae (fold_f1) | wrapper: no-session generator | installed 6 Dec: not-all-equal clause-list rows (good assignments, minimality, folds) |
 | gen_foldneg (F1) | wrapper: no-session generator | installed 6 Dec evening, not yet routed: "It is false that ... has a fold of at most K clauses" rows |
+| gen_walk (W1, W2) | wrapper: no-session generator | W2 installed 6 Dec evening: two-walker "cannot be kept apart" rows, 2 to 64 vertices (W1, afternoon: 30) |
+| gen_col3 (C1) | wrapper: no-session generator | installed and routed 6 Dec evening: given-graph rows with no proper 3-colouring |
 | gen_value (Q1) | agent: proof generator | installed 1 Dec evening: value units on 5x5 and 6x6 side tables |
 | gen_tensor (W1) | agent: proof generator | installed 1 Dec, before any tensor unit was posted |
 | two_lit_synth | agent: exact synthesis | installed |
@@ -334,6 +336,41 @@ validated before install.
 - **Measured:** four of the eight open rows of this shape were written (30 to 35 KB, 7 to 12 s, under 0.9 GB);
   one of them we sent under a lease the same evening. The other four need a case-split template or new
   mathematics. It also re-derives 14 landed rows as a cross-check.
+
+### gen_walk: two walkers that "cannot be kept apart" (W1, W2, 6 Dec)
+- **Rows:** "A directed graph on N vertices, M arcs, U and V cannot be kept apart: adding arcs until each vertex
+  has three out-neighbours always lets them be kept apart". In one day sessions sent 33 of them by hand,
+  about 240 minutes, each copying and patching the previous session's kit.
+- **How:** a case tree over the arcs a completion could add, each leaf closed by a colouring, checked twice
+  before writing; the Lean checker is reused from landed L_lib_28962 by kokoro-aya (PR 219382), credited in
+  every file. A completion that keeps them apart is a counterexample, and the row is released as false.
+- **W1 to W2 in one afternoon:** W1 took up to 30 vertices and 600 leaves. Within an hour of routing, a new
+  block was posted with 76 rows of 31 to 40 vertices, and one 25-vertex row needed 727 leaves. W2 takes 2 to
+  64 vertices and up to 2,000 leaves (and at most 48,000 leaves times vertices), with a tie-break rule that
+  makes trees about 10% smaller (the 727-leaf row became 343).
+- **What limits it:** compile memory, not the 512 KB file limit: about 0.4 GB plus 0.107 GB per 1,000 leaves
+  times vertices on all nine measured compiles, so the leaf limit sits at about 5.5 GB. Above 30 vertices the
+  cost is search time: median 3.8 s, slowest 35 s on x86, several times that on the arm node. The wrapper
+  gives it 240 s with a 120 s search limit.
+- **Validation:** every one of 810 landed rows gets a tree that passes the second check; 41 of 44 real 31 to
+  40 vertex rows get a tree, files 7 to 28 KB. The three misses go to sessions.
+- **Racing a session:** two walker sessions were already 40 to 48 minutes in when W2 was installed. W2
+  settled both in 10 and 35 s. One session had a checked file of its own by then and sent it; for the other
+  we put W2's file in place, checked it and sent it under the session's lease, and the wrapper stopped the
+  session at its next lease renewal (the lease came back gone).
+
+### gen_col3: given graphs with no proper 3-colouring (C1, 6 Dec)
+- **Rows:** "A given graph on N vertices and M edges has no proper 3-colouring". Sessions spent 28 on this
+  family by 6 Dec.
+- **How:** cadical refutes the colouring clauses, and the proof is written as clause steps with hints that
+  Lean checks; the template is reused from landed L_lib_27312 by foudress (PR 217866), credited in every
+  file. If a proper colouring exists, it is checked on every edge and the row is released as false.
+- **Measured:** under 2 s a row (8 s for one too big for a file). A proof over 512 KB is undecided and goes
+  to a session; six of eleven open rows needed 0.8 to 1.3 MB. On all 1,050 landed rows: 1,023 written, 27
+  too big, no faults. Compiles of 521 to 1,382 steps took 78 to 174 s at 1.3 to 3.0 GB, and the peak does
+  not follow file size. Two deliberately wrong files were refused by Lean.
+- **Same bytes on both nodes:** the file depends on cadical's proof, so a different cadical writes a
+  different (equally valid) file. Both our VMs have 2.1.3, and the smoke hashes matched.
 
 ### Measured and not built: a finder for "one NOT gate saves two gates" (3 Dec)
 - **Rows:** six-input witness units asking for a circuit with at most one NOT gate that beats a merged
