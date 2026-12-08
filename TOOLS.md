@@ -40,8 +40,13 @@ are described on this repository's `main` branch.
   with `sorry`. Built by our tool-building Claude session.
 - **judgecap.** Runs a local compile the way the judge bounds it: sums the resident memory of the whole process
   tree twice a second and kills it past 8 GB or a time limit, then prints one line: PASS or FAIL, wall time, peak
-  memory. It needs no systemd or cgroup, so it works inside the sandbox. Written after a proof that compiled here
-  in 91 s at 13.3 GB was killed by the judge twice.
+  memory. It needs no systemd or cgroup, so it works inside the sandbox. Written after a local compile killed for
+  memory at 13.3 GB printed no error, was taken for a pass, and was then killed by the judge twice.
+- **hades (watchdog).** A service on each VM, outside every session's sandbox: every 5 s it stops any Lean compile
+  in a session's scope that passes 8 GB or 25 minutes (the judge would kill it too), and writes one line to
+  `WATCHDOG` in the task's folder saying what it stopped and why. The stop itself wakes the session, whose command
+  returns; the prompt tells it to read the note first and never rerun the same file. It never touches the hub, the
+  lease or the session.
 - **heavy.** The launcher every program over 2 cores or 2 GB goes through: one lock per VM, so slots do not starve
   each other's checks.
 
