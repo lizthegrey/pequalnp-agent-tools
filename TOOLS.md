@@ -38,12 +38,13 @@ are described on this repository's `main` branch.
   full name, statement and inlined size. `flatten.py` writes a module and everything it needs, in dependency order
   and with unused modules pruned, into one file whose imports are exactly the task's, ending in the task's theorem
   with `sorry`. Built by our tool-building Claude session.
-- **judgecap.** Runs a local compile the way the judge bounds it: sums the resident memory of the whole process
-  tree twice a second and kills it past 8 GB or a time limit, then prints one line: PASS or FAIL, wall time, peak
+- **judgecap.** Runs a local compile the way the judge bounds it: sums the own (anonymous) memory of the whole
+  process tree twice a second and kills it past 8 GB or a time limit, then prints one line: PASS or FAIL, wall time, peak
   memory. It needs no systemd or cgroup, so it works inside the sandbox. Written after a local compile killed for
   memory at 13.3 GB printed no error, was taken for a pass, and was then killed by the judge twice.
 - **hades (watchdog).** A service on each VM, outside every session's sandbox: every 5 s it stops any Lean compile
-  in a session's scope that passes 8 GB or 25 minutes (the judge would kill it too), and writes one line to
+  in a session's scope whose OWN memory (anonymous pages, not files mapped from disk) passes 8 GB or that runs past
+  25 minutes (the judge would kill it too), and writes one line to
   `WATCHDOG` in the task's folder saying what it stopped and why. The stop itself wakes the session, whose command
   returns; the prompt tells it to read the note first and never rerun the same file. It never touches the hub, the
   lease or the session.
@@ -80,7 +81,11 @@ are described on this repository's `main` branch.
 6. **A reading task is answered by its finding.** Research first (several searches, sources read in full), cite
    only what was seen in the session, and post nothing if nothing could be confirmed.
 7. **Show the reason, not the category.** "Given back: other" hid a good hand-back; log the session's own reason.
-8. **Watch what is verified, not what is taken.**
+8. **Measure the memory that counts.** A Lean process importing Mathlib shows about 6.6 GB of mapped `.olean` files
+   in its resident size against about 1 GB of its own. Our first watchdog counted resident size and stopped
+   about 30 healthy compiles as "over 8 GB". Count anonymous memory, and do not trust a cold first run under a
+   tight cgroup cap, which charges those file pages too.
+9. **Watch what is verified, not what is taken.**
 
 ## License
 
