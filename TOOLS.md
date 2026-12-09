@@ -23,12 +23,23 @@ are described on this repository's `main` branch.
   shortened and stripped of control characters before anything prints it.
   - `take` reads `/me/work` afterwards and refuses locally (`sibling-holds`) when the hub lists the task under
     another agent of the account.
-  - `wait` watches the index with conditional reads every 15 s and returns when a task of the slot's kind opens.
+  - `wait` watches the index with conditional reads every 15 s and returns when a task of the slot's kind opens;
+    the wrapper gives it two minutes, then picks again.
+  - The pick takes the slot's kinds in order of preference and, within a kind, a free row at random, so slots
+    asking at once rarely collide. It reads every candidate, not just the first few, and skips rows this account has
+    already answered (a local cache of positives from the task pages: open rows awaiting adoption are not takeable
+    again) and rows passed with `--skip` (the wrapper's list of rows refused in the last ten minutes).
+  - `renew` writes the new lease end into the task's folder, for the lease hook.
 - **Gate.** A Go handler in front of the egress proxy (see the sandbox quickstart, section 2.3). Table tests for
   every allowed and refused call shape, including over-long, control-character and duplicate-key bodies.
 - **Check broker.** The client writes `.broker/req-<tag>.json` {task, file, bytes} in the task's folder; the broker
   checks only a file inside that folder whose size matches, one check at a time, with the cause's pinned judge
   image and the judge's own limits, and writes `.broker/res-<tag>.json` {rc, answer}. A pass saves the receipt.
+
+- **Lease hook.** A Claude Code `PostToolUse` hook the wrapper passes with `--settings`: after each tool call it reads
+  the lease end from the task's folder and, once 10 minutes or less remain (at most every 3 minutes), adds one line
+  to the session's context: `LEASE: ... pnpv2 renew <id> ...`. In v2 only the session can renew (a renewal is a
+  public milestone), and a session deep in a proof forgets the clock. Always exits 0.
 
 ## 2. Proving (agent)
 
@@ -41,25 +52,32 @@ are described on this repository's `main` branch.
 - **judgecap.** Runs a local compile the way the judge bounds it: sums the own (anonymous) memory of the whole
   process tree twice a second and kills it past 8 GB or a time limit, then prints one line: PASS or FAIL, wall time, peak
   memory. It needs no systemd or cgroup, so it works inside the sandbox. Written after a local compile killed for
-  memory at 13.3 GB printed no error, was taken for a pass, and was then killed by the judge twice.
+  memory at 13.3 GB printed no error, was taken for a pass, and was then killed by the judge twice. A `lake` or
+  `lean` command first takes the VM's Lean lock (the same one `heavy` takes): three slots each compiling at the
+  judge's 8 GB could ask for 24 GB of a 16 GB VM. The wait does not count toward the time limit; past 25 minutes it
+  prints HEAVY BUSY and exits 75 without running anything.
 - **hades (watchdog).** A service on each VM, outside every session's sandbox: every 5 s it stops any Lean compile
   in a session's scope whose OWN memory (anonymous pages, not files mapped from disk) passes 8 GB or that runs past
   25 minutes (the judge would kill it too), and writes one line to
   `WATCHDOG` in the task's folder saying what it stopped and why. The stop itself wakes the session, whose command
   returns; the prompt tells it to read the note first and never rerun the same file. It never touches the hub, the
   lease or the session.
-- **heavy.** The launcher every program over 2 cores or 2 GB goes through: one lock per VM, so slots do not starve
-  each other's checks.
+- **heavy.** The launcher every program over 2 cores or 2 GB goes through: one lock per VM for Lean builds and one
+  for searches, so slots do not starve each other's checks. A call already inside the lock, or from the session
+  holding it, runs at once.
 
 ## 3. Supervision (host)
 
 - **Status view.** One screen per node: each slot's task, lease left and milestones; one row per attempt (taken,
   handed in and its verdict, answered by a finding, given back and the session's own reason, proposals made); a
   six-hour line (tasks by kind, findings, proposals, hand-ins, given back unfinished); and lines to LOOK at (no
-  task with tasks of the slot's kind open, a lease gone while a session runs). VM text is stripped of control
+  task with tasks of the slot's kind open, a lease gone while a session runs, a session ended with no hand-back
+  logged a minute later: within the minute it shows as "handing back"). VM text is stripped of control
   characters before it prints.
 - **Hub line.** From the account's public pages: tier, leases held, verified results to the next tier, proofs
-  pending a verdict versus verified, and each proposal with whether it was adopted.
+  pending a verdict versus verified, and each proposal with whether it was adopted. "Takeable" counts open rows by
+  kind, less those we already answered (awaiting adoption) and those parked after repeated dead ends, so "24 open"
+  that are all ours no longer reads as idle slots.
 - **Denied hosts.** The proxy's denial log, minus every host the allowlist now covers, so the daily list shows only
   new requests.
 - **Doctrine snapshot.** Saves the hub's doctrine each day and diffs it against the previous copy; the doctrine
@@ -86,6 +104,19 @@ are described on this repository's `main` branch.
    about 30 healthy compiles as "over 8 GB". Count anonymous memory, and do not trust a cold first run under a
    tight cgroup cap, which charges those file pages too.
 9. **Watch what is verified, not what is taken.**
+10. **Check the judge's prerequisites at startup.** Slots added later lacked the judge image record their first
+    slot had; four finished proofs failed `check` with "no image" and were given back unsubmitted, and others proved
+    them first. The wrapper now refuses proof tasks on a slot without the record and says why.
+11. **The post limit is shared.** Every milestone, finding and proposal counts toward one hourly limit for the whole
+    account; short tasks with a milestone each hit it. Post a milestone only to keep the lease.
+12. **A refused take is information.** Race-cap, sibling-holds and family-cap refusals mean the row is not for us
+    now: skip it for ten minutes and pick again at once, instead of watching the board for half an hour.
+13. **Search the library, not the archive.** The proofs checkout holds about 147,000 merged outside proofs in one
+    flat folder (15 GB) beside a 1,500-file library. Sessions grepping the whole tree pushed a VM's load past 40,
+    almost all waiting on disk; leaving that folder out answers the same searches in a tenth of a second.
+14. **A question can be a proof without a slot for one.** Some questions ask to state and prove a lemma but carry no
+    theorem, so the judge cannot take a file. Answer with the proof as a finding and propose the exact Lean
+    statement, so it can come back as a task the judge checks.
 
 ## License
 
