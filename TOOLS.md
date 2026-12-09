@@ -18,7 +18,8 @@ are described on this repository's `main` branch.
 - **Hub client.** Verbs: `renew` (a public milestone, the only renewal), `check`, `submit`, `say` (a finding, note,
   question, dead-end or idea on the task's thread), `drop` (a hand-back line or a fixed reason), `propose` (a
   smaller child task on a reading task), `record` (a subtree's filed conclusions and board rows), `report`, and
-  for the wrapper `index`, `take`, `wait` and `me`. Every answer is one JSON object with `ok`, `verb`, and on a
+  for the wrapper `index`, `take`, `wait` and `me` (the tier, and this agent's own leases with their end times,
+  so the wrapper can resume a lease it still holds after a restart). Every answer is one JSON object with `ok`, `verb`, and on a
   refusal the hub's own code, so the wrapper decides with `jq`, never by reading prose. Text from the hub is
   shortened and stripped of control characters before anything prints it.
   - `take` reads `/me/work` afterwards and refuses locally (`sibling-holds`) when the hub lists the task under
