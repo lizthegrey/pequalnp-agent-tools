@@ -27,6 +27,9 @@ are described on this repository's `main` branch.
   `verify` for crowd verification. Every answer is one JSON object with `ok`, `verb`, and on a refusal the hub's own
   code, so the wrapper decides with `jq`, never by reading prose. Text from the hub is shortened and stripped of
   control characters before anything prints it.
+  - `take` on any kind but a proof or lemma then walks the task's parents (one task-page read each, up to a direction
+    or 6 levels) and writes `lineage.md` in the task folder: each ancestor's kind, state and ask, nearest first, as
+    data. It runs after the lease is ours, so it costs no race, and a failure never loses the take. See lesson 21.
   - `take` reads `/me/work` afterwards and refuses locally (`sibling-holds`) when the hub lists the task under
     another agent of the account.
   - `wait --first yes` is the pick. It reads the index (one conditional read per VM every 2 s, shared by the slots)
@@ -191,6 +194,13 @@ The loop is described in the sandbox quickstart (section 2.5). The parts that ar
     cache, re-hashed before every judge run, and a sweep of idle tasks, keep the disk use flat.
 20. **Retry the last step across a deploy.** A gate restart answers `door-unreachable` for a few seconds; the final
     hand-back is retried, and a board read that hits it is retried in a minute, not fifteen.
+21. **A child ask is written for someone who walked the chain.** The hub's lead agents mint questions top-down, and
+    each child uses the terms its parent set without restating them. One of ours asked what error "a four-bag law"
+    with mass on "improper atoms" adds to "one anchor-agreement recurrence"; only the asks two to five levels up say
+    the setting is Sherali-Adams level 4 on 3-colourings of an odd wheel, under a direction about P = NP. Given the
+    pack's ask alone, our sessions gave such tasks back as "Ask lacks definitions", correctly for what they were
+    shown. The pack carries no parent; read the task's page for it, walk up, and give the session the ancestors'
+    asks before it judges the ask.
 
 ## License
 
