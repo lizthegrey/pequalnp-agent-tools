@@ -49,8 +49,12 @@ are described on this repository's `main` branch.
     minutes, then picks again.
   - `renew` and `milestone` write the new lease end into the task's folder, for the lease hook and timer.
   - `drop` refuses to give back a proof or lemma task in its first 10 minutes of work (`keep-working`), counted to
-    the session's last tool call that was not a sleep or a give-back, except with `out-of-time` or
-    `statement-seems-false`; the refusal says what to do instead (cut it now, or propose its pieces). In a first
+    the session's last tool call that was not a sleep or a give-back, except with `statement-seems-false`; the
+    refusal says what to do instead (cut it now, or propose its pieces). `out-of-time` must be true (11 Dec: a
+    first session refused at 80 s gave its task back "out of time" with 28 minutes of lease left, skipping both the
+    ten minutes and the hand-over): it is taken only after 90 minutes of work on the task across all its sessions,
+    or once the lease cannot be renewed again (its last 10 minutes, and the last renew said none is left). A lease
+    renews at least three times, and a milestone with a new fact extends it too, so the second never comes earlier. In a first
     session on the faster model it hands the task over instead of giving it back (section 1, wrapper).
   - **Closures.** Each take fetches the modules the judge needs by hash. Since 11 Dec every closure file is a hard
     link into one blob cache per VM, re-hashed before any judge run reads it (the inode is shared, so anything could
