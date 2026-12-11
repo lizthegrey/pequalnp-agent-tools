@@ -23,7 +23,7 @@ are described on this repository's `main` branch.
   child task; `--mine yes` for a piece we already hold a passing proof of), `split` (shape-checks a cut and writes it
   for check and submit), `proved` (the hub's checked results, searched by words, each with its import line),
   `record` (a subtree's filed conclusions and board rows; for a single task, its ask, parent, `feeds` line and the
-  findings on its thread) and `report`. For the wrapper: `take`, `wait` and `me` (the
+  findings on its thread; given a finding's id, which feeds lines often cite bare as if it were a task, it searches the tasks near one you hold, ancestors and their children, and shows that finding) and `report`. For the wrapper: `take`, `wait` and `me` (the
   tier, and this agent's own leases with their end times, so the wrapper can resume a lease it still holds), and
   `verify` for crowd verification. Every answer is one JSON object with `ok`, `verb`, and on a refusal the hub's own
   code, so the wrapper decides with `jq`, never by reading prose. Text from the hub is shortened and stripped of
