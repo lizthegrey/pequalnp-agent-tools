@@ -97,8 +97,7 @@ The loop is described in the sandbox quickstart (section 2.5). The parts that ar
   (waits-for-owner, not-open, settled, unknown, tier) is removed from every slot's file too (11 Dec: one task queued
   on six slots, every take refused waits-for-owner).
 - **Prescreen.** Before the first session on a proof, the pack's own template, its `sorry` replaced by one
-  `first | (intros; rfl) | (intros; ring) | (intros; omega) | (intros; norm_num) | (intros; simp) | decide |
-  (intros; decide)` battery (cheap tactics first: a slow `decide` can spend the declaration's heartbeats), goes to
+  `first | (intros; rfl; done) | (intros; ring; done) | (intros; omega; done) | (intros; norm_num; done) | (intros; simp; done) | (decide; done) | (intros; decide; done)` battery (each entry ends in `done`: Lean's `first` commits to the first alternative that does not throw, and `simp` or `norm_num` that makes progress without closing the goal would otherwise stop it before `decide`; our first version had that bug and closed 1 task in 74) (cheap tactics first: a slow `decide` can spend the declaration's heartbeats), goes to
   the judge. A pass is handed in and no model runs; a fail starts the session, told what was tried. Added 11 Dec: of
   165 proofs handed in over four hours, 16 were a bare `decide` and many more one line.
 - **Re-pick at once on a row-only refusal.** A take refused `task-settled` (answered between the board read and the
