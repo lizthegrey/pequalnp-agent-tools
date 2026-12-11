@@ -106,10 +106,15 @@ The loop is described in the sandbox quickstart (section 2.5). The parts that ar
 - **Race-cap: skip until the seat frees.** The index can show a raced row with no holders while another account
   holds its one seat; the take is refused `race-cap`, naming when a seat frees. The wrapper skips that row on both
   nodes until then (1 minute to 2 hours), instead of retrying it on every slot every 10 minutes (11 Dec).
-- **Model per kind, Haiku first.** A model file per kind, read before every session. Since 10 Dec a proof's first
-  session runs on Haiku; if it stops without a hand-in, a session on the node's own model (Sonnet) takes over the
-  same lease, after the first wrote down what it tried. A hand-over is not a give-back, and the first session posts
-  no finding.
+- **Model per kind, Haiku first, up to three rungs.** A model file per kind, read before every session. Since 10 Dec
+  a proof's first session runs on Haiku, and since 11 Dec every kind's does. If it stops without a result, a session
+  on the node's own model (Sonnet) takes over the same lease, after the first wrote down what it tried. A hand-over is
+  not a give-back. A first session on a proof posts no finding; on a question, read or write it may post its finding,
+  but only if it answers the whole ask and every claim is backed, and otherwise stops and hands over (a posted finding
+  ends the lease, so a weak one cannot be handed over). Optionally a third rung (Opus) takes over a proof or lemma the
+  second session stopped on, capped at 3 per slot per day. Before the change, over one day: Haiku proof sessions
+  handed in 72% and handed over 26%; findings on reads from Haiku were adopted as often as Sonnet's on questions
+  (79% and 78% of those the hub had ruled on).
 - **Hand-over renew.** When the wrapper resumes a task in a new session (a hand-over, the session cap, an early
   stop) and 15 minutes or less of the lease remain, it renews plainly first, and the prompt states the minutes really
   left ("not a fresh lease"). Added 11 Dec: a second session went straight into a 10-minute judge check and its lease
