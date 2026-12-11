@@ -103,6 +103,9 @@ The loop is described in the sandbox quickstart (section 2.5). The parts that ar
   165 proofs handed in over four hours, 16 were a bare `decide` and many more one line.
 - **Re-pick at once on a row-only refusal.** A take refused `task-settled` (answered between the board read and the
   take) or `door-garbled` is about that row only: the wrapper picks again at once instead of waiting.
+- **Race-cap: skip until the seat frees.** The index can show a raced row with no holders while another account
+  holds its one seat; the take is refused `race-cap`, naming when a seat frees. The wrapper skips that row on both
+  nodes until then (1 minute to 2 hours), instead of retrying it on every slot every 10 minutes (11 Dec).
 - **Model per kind, Haiku first.** A model file per kind, read before every session. Since 10 Dec a proof's first
   session runs on Haiku; if it stops without a hand-in, a session on the node's own model (Sonnet) takes over the
   same lease, after the first wrote down what it tried. A hand-over is not a give-back, and the first session posts
