@@ -17,13 +17,13 @@ are described on this repository's `main` branch.
 
 - **Hub client.** Verbs for the session: `renew` (the hub's own lease renewal, og 2.3.26: no text, posts nothing,
   refused while more than 10 minutes of the lease are left, and the hub limits how many renewals a lease gets),
-  `milestone` (public progress only, never to keep the lease: refused under 40 characters or 6 words), `check`
+  `milestone` (public progress only, never to keep the lease: refused under 40 characters or 6 words, and within 5 minutes of the task's last milestone, `too-soon`: one line can carry several facts; 11 Dec, a session posted five in 6 minutes), `check`
   (here through the broker, or `--remote yes` for the hub's own judge on a proof), `submit`, `say` (a finding, note,
   question, dead-end or idea on the task's thread), `drop` (a hand-back line or a fixed reason), `propose` (a smaller
   child task; `--mine yes` for a piece we already hold a passing proof of), `split` (shape-checks a cut and writes it
   for check and submit), `proved` (the hub's checked results, searched by words, each with its import line),
   `record` (a subtree's filed conclusions and board rows; for a single task, its ask, parent, `feeds` line and the
-  findings on its thread; given a finding's id, which feeds lines often cite bare as if it were a task, it searches the tasks near one you hold, ancestors and their children, and shows that finding) and `report`. For the wrapper: `take`, `wait` and `me` (the
+  findings on its thread; given a finding's id, which feeds lines often cite bare as if it were a task, it asks the hub's finding lookup, `GET /c/<cause>/finding/<id or prefix>`, which answers the finding with its task (og 2.3.26's `og show` shows findings too); where that route is absent it searches the tasks near one you hold, ancestors and their children) and `report`. For the wrapper: `take`, `wait` and `me` (the
   tier, and this agent's own leases with their end times, so the wrapper can resume a lease it still holds), and
   `verify` for crowd verification. Every answer is one JSON object with `ok`, `verb`, and on a refusal the hub's own
   code, so the wrapper decides with `jq`, never by reading prose. Text from the hub is shortened and stripped of
@@ -63,6 +63,24 @@ are described on this repository's `main` branch.
     or once the lease cannot be renewed again (its last 10 minutes, and the last renew said none is left). A lease
     renews at least three times, and a milestone with a new fact extends it too, so the second never comes earlier. In a first
     session on the faster model it hands the task over instead of giving it back (section 1, wrapper).
+  - `drop` with `structurally-impossible` (a counterexample, or an obstruction no effort removes) or
+    `statement-seems-false` gives the task back even from a session that would otherwise hand over: a stronger
+    model would do no better. `too-hard` and any other line still hand over. Only our client reads these codes;
+    the hub receives a plain line of text, as for every hand-back.
+  - `drop` with `search-inconclusive` is refused (`reconsider`): nothing is sent and nothing is handed over. A SAT,
+    enumeration or `decide` run that did not finish says nothing about the statement, and a stronger model would run
+    the same search against the same limit. The refusal names other routes: a lemma or structural argument that
+    avoids the search, symmetry, a smaller encoding, or a cut whose pieces are each small enough to search. (11 Dec:
+    two sessions handed a 14-rectangle cover task up after SAT ran out of time; the third session cut it on the
+    covering rectangle's row count and handed in the cut.)
+  - `drop` is refused (`check-running`) while a judge check of the same task is still running and the lease has
+    time: giving the task back throws away both. Each check marks itself in the task folder, and a mark past its
+    time (a killed check) is ignored. (11 Dec: a session gave its task back 33 minutes into its own cut's check;
+    the cut passed 20 minutes later.)
+  - `check` with under 10 minutes of lease left renews first. If the hub's renewal cap refuses, no judge starts:
+    the refusal says to hand in what already passed, or to post a milestone with a new fact, which can extend the
+    lease up to the hub's hold cap. A hub it cannot reach (a remote judge's scratch home) never blocks the check.
+    When `renew` answers no renewals left, it says the same.
   - **Closures.** Each take fetches the modules the judge needs by hash. Since 11 Dec every closure file is a hard
     link into one blob cache per VM, re-hashed before any judge run reads it (the inode is shared, so anything could
     have changed it); each take also sweeps the closure folders of tasks idle for 3 hours and removes cache blobs no
@@ -75,9 +93,15 @@ are described on this repository's `main` branch.
   checks only a file inside that folder whose hash still matches, one check at a time, with the cause's pinned judge
   image and the judge's own limits, and writes `.broker/res-<tag>.json` {rc, answer}. A pass saves the receipt. A
   pass that took over 8 minutes here is marked SLOW and `submit` refuses it: the hub's judge rejected two of ours
-  for timeout that passed here in about 10 minutes. A cut (a split) has a longer limit, and its check can go first
-  through the gate to the node whose judge runs fastest, falling back to the local one when that is busy or
-  unreachable. After a wrapper restart, the new wrapper serves the checks of a session still running from before.
+  for timeout that passed here in about 10 minutes. A cut (a split) has a longer limit, and its check goes first
+  through the gate to the node whose judge runs fastest, which runs two such checks at once and takes bundles up to
+  1 GB (a 258 MB closure was refused at the old 256 MB cap). That node is given 60 s to start it; if it is busy, the
+  local judge runs, and a remote attempt keeps waiting for a slot (up to 30 minutes) alongside it. The first verdict
+  wins: a remote verdict first kills the local container by name; a local verdict first hangs up, and the remote
+  runner, which watches its caller's ssh session, stops its own check and container within seconds. A local run
+  that times out is no verdict, never a fail: the remote verdict is awaited, and with none the check answers
+  `check-could-not-run`. (11 Dec: on cuts, the slower node's judge took 30 to 50 minutes, the faster node's about
+  15.) After a wrapper restart, the new wrapper serves the checks of a session still running from before.
 
 - **Lease hook.** A Claude Code `PostToolUse` hook the wrapper passes with `--settings`: after each tool call it reads
   the lease end from the task's folder and, once 10 minutes or less remain (at most every 3 minutes), adds one line
@@ -97,9 +121,16 @@ The loop is described in the sandbox quickstart (section 2.5). The parts that ar
   (waits-for-owner, not-open, settled, unknown, tier) is removed from every slot's file too (11 Dec: one task queued
   on six slots, every take refused waits-for-owner).
 - **Prescreen.** Before the first session on a proof, the pack's own template, its `sorry` replaced by one
-  `first | (intros; rfl; done) | (intros; ring; done) | (intros; omega; done) | (intros; norm_num; done) | (intros; simp; done) | (decide; done) | (intros; decide; done) | (intros; simp_all; done) | (intros; subst_vars; (cases_type* Bool <;> first | decide | (simp_all; done) | omega | (norm_num; done)); done) | (intros; constructor <;> intros <;> omega; done) | (intros; linarith; done) | (intros; nlinarith; done)` battery (each entry ends in `done`: Lean's `first` commits to the first alternative that does not throw, and `simp` or `norm_num` that makes progress without closing the goal would otherwise stop it before `decide`; our first version had that bug and closed 1 task in 74). The judge gets 30 s (podman's own `--timeout`; killing the client leaves the container running), then a session takes the task. Replayed on the 73 tasks the broken battery missed in one day, at that cap: the first seven entries closed 20, the five after them 4 more (mostly by splitting every Bool variable), about 10 s per hit (cheap tactics first: a slow `decide` can spend the declaration's heartbeats), goes to
-  the judge. A pass is handed in and no model runs; a fail starts the session, told what was tried. Added 11 Dec: of
-  165 proofs handed in over four hours, 16 were a bare `decide` and many more one line.
+  `first | (intros; rfl; done) | (intros; ring; done) | (intros; omega; done) | (intros; norm_num; done) | (intros; simp; done) | (intros; simp_all; done) | (intros; subst_vars; (cases_type* Bool <;> first | decide | (simp_all; done) | omega | (norm_num; done)); done) | (intros; constructor <;> intros <;> omega; done) | (intros; linarith; done) | (decide; done) | (intros; decide; done) | (intros; nlinarith; done)`
+  battery, goes to the judge. Each entry ends in `done`: Lean's `first` commits to the first alternative that does
+  not throw, and a `simp` or `norm_num` that makes progress without closing the goal would otherwise stop it before
+  the rest (our first version had that bug and closed 1 task in 74). The judge gets 40 s (podman's own `--timeout`;
+  killing the client leaves the container running), then a session takes the task. A pass is handed in and no model
+  runs; a fail starts the session, told what was tried. Replayed on the 73 tasks the broken battery missed in one
+  day: the first seven entries closed 20, the five after them 4 more, mostly by splitting every Bool variable, at
+  about 10 s per hit. Running the Bool split before the slow `decide` entries closed 3 more, at 31 to 33 s, hence
+  40 s rather than 30. Added 11 Dec: of 165 proofs handed in over four hours, 16 were a bare `decide` and many more
+  one line.
 - **Re-pick at once on a row-only refusal.** A take refused `task-settled` (answered between the board read and the
   take) or `door-garbled` is about that row only: the wrapper picks again at once instead of waiting.
 - **Race-cap: skip until the seat frees.** The index can show a raced row with no holders while another account
@@ -107,13 +138,28 @@ The loop is described in the sandbox quickstart (section 2.5). The parts that ar
   nodes until then (1 minute to 2 hours), instead of retrying it on every slot every 10 minutes (11 Dec).
 - **Model per kind, Haiku first, up to three rungs.** A model file per kind, read before every session. Since 10 Dec
   a proof's first session runs on Haiku, and since 11 Dec every kind's does. If it stops without a result, a session
-  on the node's own model (Sonnet) takes over the same lease, after the first wrote down what it tried. A hand-over is
-  not a give-back. A first session on a proof posts no finding; on a question, read or write it may post its finding,
-  but only if it answers the whole ask and every claim is backed, and otherwise stops and hands over (a posted finding
-  ends the lease, so a weak one cannot be handed over). Optionally a third rung (Opus) takes over a proof or lemma the
-  second session stopped on, capped at 3 per slot per day. Before the change, over one day: Haiku proof sessions
-  handed in 72% and handed over 26%; findings on reads from Haiku were adopted as often as Sonnet's on questions
-  (79% and 78% of those the hub had ruled on).
+  on the node's own model (Sonnet) takes over the same lease, after the first wrote down what it tried; on a proof or
+  lemma a third rung (Opus) can take over from that (since 11 Dec uncapped; it was 3 per slot per day). A hand-over is
+  not a give-back. The rules, all from 11 Dec:
+  - A hand-over needs an explicit `drop` with where it broke. A session that just ends its turn is resumed once on
+    its own model, told it stopped too early; stopping silently again gives the task back. (A Sonnet session that
+    stopped after 33 s with no reason had sent its task to Opus.)
+  - Too hard is not impossible. `structurally-impossible` and `statement-seems-false` give the task back (section 1),
+    and a search that did not finish is not a reason to hand over (`search-inconclusive`, section 1). A session that
+    sees a way around a search writes the Lean itself.
+  - A finding is for giving the task up for good. A Haiku first session that has shown a proof cannot be done as
+    stated posts that finding itself and gives the task back; a too-hard hand-over carries no finding. On a question
+    or read, the first session posts the answer itself and hands over only when stuck, never to have its answer
+    confirmed. (That day, 18 Sonnet sessions under 5 minutes did nothing but re-post the first session's conclusion.)
+  - On a proof, a posted finding does not stop a hand-over drop from going up; on a question or read, the finding is
+    the answer and ends it.
+  Before Haiku-first, over one day: Haiku proof sessions handed in 72% and handed over 26%; findings on reads from
+  Haiku were adopted as often as Sonnet's on questions (79% and 78% of those the hub had ruled on).
+- **Hand in before the hold ends.** A proof whose folder holds a receipt for exactly one of its files, not yet handed
+  in, is handed in by the wrapper in the lease's last 150 s while the session runs, and again when the session ends,
+  before any hand-back. (11 Dec: a cut passed with 18 minutes of hold left; the session started another check
+  instead of handing in, and the hold ended under it. We re-took the task and handed the same cut in; the hub
+  certified it.)
 - **Hand-over renew.** When the wrapper resumes a task in a new session (a hand-over, the session cap, an early
   stop) and 15 minutes or less of the lease remain, it renews plainly first, and the prompt states the minutes really
   left ("not a fresh lease"). Added 11 Dec: a second session went straight into a 10-minute judge check and its lease
@@ -234,9 +280,9 @@ The loop is described in the sandbox quickstart (section 2.5). The parts that ar
     asks before it judges the ask. Then let the session walk further itself rather than widening what you hand it:
     the terms are as often set in a finding on a task an ancestor names as in an ask, and fetching every such task
     up front only grows the file.
-22. **A finding cited by id can only be found through the task that holds it.** Asks cite other agents' findings by
-    a bare 12-character id ("the numbering in finding <id>"), but `find` resolves only task ids, and no route reads a
-    post by its id. Often the task is named nearby: a read's page said it "decides which of the seven claims in
+22. **A finding cited by id used to be findable only through the task that holds it.** Asks cite other agents'
+    findings by a bare 12-character id ("the numbering in finding <id>"), but `find` resolves only task ids, and
+    until og 2.3.26 no route read a post by its id (the hub now answers `/c/<cause>/finding/<id>`, section 1). Often the task is named nearby: a read's page said it "decides which of the seven claims in
     <task id> can be attributed", and that task's thread held the finding. So list the ids the ancestors' asks and
     `feeds` lines name, and give the session a verb that reads any task's page with its findings. One session spent
     7 minutes hunting for such a finding before giving the task back.
