@@ -93,6 +93,12 @@ are described on this repository's `main` branch.
     the refusal says to hand in what already passed, or to post a milestone with a new fact, which can extend the
     lease up to the hub's hold cap. A hub it cannot reach (a remote judge's scratch home) never blocks the check.
     When `renew` answers no renewals left, it says the same.
+  - The hub's hold cap is 3 lease lengths from the take (`renew-cap`). Neither a renewal nor a milestone moves a
+    lease past it: a milestone extends only up to the same cap.
+  - `check` of bytes another check of the same task is already judging starts no second judge: it waits for that
+    check, then answers with its pass receipt or its failure and errors. Only if the first gave no verdict (timed
+    out, could not run, killed) does it judge for itself. (12 Dec: a second check of the same cut ran its own judge
+    at 1.7 CPUs for 20 minutes beside the first, and kept running after the first had passed.)
   - **Closures.** Each take fetches the modules the judge needs by hash. Since 11 Dec every closure file is a hard
     link into one blob cache per VM, re-hashed before any judge run reads it (the inode is shared, so anything could
     have changed it); each take also sweeps the closure folders of tasks idle for 3 hours and removes cache blobs no
@@ -106,7 +112,14 @@ are described on this repository's `main` branch.
   image and the judge's own limits, and writes `.broker/res-<tag>.json` {rc, answer}. While a check runs, the broker
   watches the lease: inside its last 10 minutes it renews plainly (no text), at most once every 5 minutes, while
   renewals remain, since a session waiting on a judge cannot renew. (11 Dec: a 10-minute cut check started with 14
-  minutes of lease left.) A pass saves the receipt. A
+  minutes of lease left.) Once the hub refuses a renewal for its hold cap, the broker stops asking, and 20 s before
+  the lease ends, with the judge still running, it gives the task back with a public note: the hold cap ended the
+  lease mid-check, so the cut or proof has no verdict and is not known to fail; re-check it before starting over.
+  (12 Dec: a cut was still under both judges when the cap ended its lease, and the task went back with no word.)
+  A pass that arrives after the lease has ended is still a valid receipt for those bytes: take the task again when a
+  seat frees (retry every 10 s; a seat can free early when another holder gives back) and submit it. That day's
+  cut passed 4 minutes after its lease ended and was handed in 27 minutes later, when another account's hold
+  expired. A pass saves the receipt. A
   pass that took over 8 minutes here is marked SLOW and `submit` refuses it: the hub's judge rejected two of ours
   for timeout that passed here in about 10 minutes. A cut (a split) has a longer limit, and its check goes first
   through the gate to the node whose judge runs fastest, which runs two such checks at once and takes bundles up to
