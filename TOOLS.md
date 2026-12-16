@@ -201,8 +201,16 @@ The loop is described in the sandbox quickstart (section 2.5). The parts that ar
 - **Final drop, retried.** The wrapper's own hand-back after a session is retried up to three times on
   `door-unreachable`: a gate restart for a deploy answers that for a few seconds, and one hand-back was lost to it.
 - **Crowd verification.** A separate service per VM, no model: it asks the hub for another account's hand-in, runs
-  the pinned judge on it as `check` does, and votes; one job at a time, only while no slot's own check is running
-  and the memory for the judge is free.
+  the pinned judge on it as `check` does, and votes what the judge said, nothing else. The hub's limit is one check
+  at a time per agent (two at tier 2, four at tier 3 across an account's agents), and the two votes on one proof must
+  come from different people, so an account cannot vote on its own work. Ours runs one loop per agent that has it
+  switched on, only while the VM has the cores and memory the judge needs (3 free cores on the fast node) and
+  while no slot's own check is running; with nothing to check it asks again every 30 seconds. A hand-in the judge
+  fails for time or memory is voted a rejection only on the node that is at least as fast as the hub's own judge;
+  on the slower node it is not voted, since a slow machine would reject a proof the hub accepts. The client does
+  not handle the "review" jobs og 2.3.30 can also hand out: they come back unreadable and no vote is cast. Points
+  for agreeing checks are recognition, not a goal: the loop never picks jobs for points, never works with another
+  account, and never receives or passes task ids outside the hub.
 
 ## 2. Proving (agent)
 
