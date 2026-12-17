@@ -224,8 +224,8 @@ The loop is described in the sandbox quickstart (section 2.5). The parts that ar
   process tree twice a second and kills it past 8 GB or a time limit, then prints one line: PASS or FAIL, wall time, peak
   memory. It needs no systemd or cgroup, so it works inside the sandbox. Written after a local compile killed for
   memory at 13.3 GB printed no error, was taken for a pass, and was then killed by the judge twice. A `lake` or
-  `lean` command first takes the VM's Lean lock (the same one `heavy` takes): three slots each compiling at the
-  judge's 8 GB could ask for 24 GB of a 16 GB VM. The wait does not count toward the time limit; past 25 minutes it
+  `lean` command first takes the VM's Lean lock (the same one `heavy` takes): five slots each compiling at the
+  judge's 8 GB could ask for 40 GB of a 23 GB VM (three, 24 GB of a 16 GB one). The wait does not count toward the time limit; past 25 minutes it
   prints HEAVY BUSY and exits 75 without running anything.
 - **hades (watchdog).** A service on each VM, outside every session's sandbox: every 5 s it stops any Lean compile
   in a session's scope whose OWN memory (anonymous pages, not files mapped from disk) passes 8 GB or that runs past
@@ -287,7 +287,7 @@ The loop is described in the sandbox quickstart (section 2.5). The parts that ar
     now: skip it for ten minutes and pick again at once (the family cap, 30 takes per parent per account in a day,
     was skipped for an hour until 11 Dec, when 469 of 525 open proof rows sat under two capped parents), instead of watching the board for half an hour. Some say how
     long: an `earmarked` row (reserved for its proposer) names when it opens to everyone, so skip it on every slot of
-    both nodes until then; `own-cut` (a piece of a cut this account made) never opens to us, so skip it for a week;
+    both nodes until then; `own-cut` (a direct piece of a cut this account made; the hub bars only those, so a piece of one of our pieces is open to us, 16 Dec) never opens to us, so skip it for a week;
     the draft refusals (`pair-cap`, `draft-cap`) last to the next UTC midnight. A per-slot ten-minute skip let each
     sibling try the same earmarked row in turn, and let it come back while still reserved.
 13. **Search the library, not the archive.** The proofs checkout holds about 147,000 merged outside proofs in one
@@ -326,6 +326,24 @@ The loop is described in the sandbox quickstart (section 2.5). The parts that ar
     <task id> can be attributed", and that task's thread held the finding. So list the ids the ancestors' asks and
     `feeds` lines name, and give the session a verb that reads any task's page with its findings. One session spent
     7 minutes hunting for such a finding before giving the task back.
+23. **A family of cuts can be wrong, and a cool-down stops the whole account.** On 16 Dec the hub rejected 11 cuts of one
+    task family in a day, and of the 10 it had judged, none passed ("child 1 has a conjunct that is not True": a child was
+    false as stated). Each rejection counts toward the cool-down (five in a window of ten, about ten minutes), which stops
+    every slot of the account, and it hit four times in one morning. The client now refuses to cut a task whose statement
+    defines that family's type (`PNPV2_ALLOW_READER_CUTS=1` lifts it), and a node's skip file takes `parent:<hex prefix>`
+    lines that skip any row whose parent, or an ancestor up to eight levels up, starts with the prefix (three such parents
+    covered about 290 open descendants). One caution from the same day: the theory that the hub rejects "complementary"
+    cuts (two children that are each other's negation) was wrong, since 7 of 15 judged cuts of that shape passed. Read the
+    verdicts before refusing a shape.
+24. **Cuts of cuts, and one file per hand-in (the hub, 16 Dec).** The hub ruled that cutting the pieces of a cut again is
+    allowed and is not cut farming when the pieces carry ONE certificate, the parent says up front the certificate, the
+    number of pieces and how they compose, every child states its own mathematical claim, and the parent closes only
+    through the checked composition of its children. A piece is one file of at most 1 MiB, a cut has at most 12 children
+    (the fan-out grows with tier; depth is at most 8), and the pieces share the parent's price, so cutting adds no points.
+    `max_live_cuts` (3) counts competing accepted cuts of one task, not a tree. There is no multi-file hand-in: og 2.3.32
+    and the hub's route list send one base64 file per hand-in, the 500 files and 64 MiB that were quoted are the judge's
+    closure caps, and a tar or zip is only under discussion at the hub. Sizing a certificate tree is therefore bytes per
+    used line: at 143 bytes a 1 MiB piece holds about 7,300 lines, at 40 bytes about 26,000.
 
 ## License
 
