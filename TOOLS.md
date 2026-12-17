@@ -221,7 +221,7 @@ The loop is described in the sandbox quickstart (section 2.5). The parts that ar
   and with unused modules pruned, into one file whose imports are exactly the task's, ending in the task's theorem
   with `sorry`. Built by our tool-building Claude session.
 - **judgecap.** Runs a local compile the way the judge bounds it: sums the own (anonymous) memory of the whole
-  process tree twice a second and kills it past 8 GB or a time limit, then prints one line: PASS or FAIL, wall time, peak
+  process tree twice a second and kills it past 8 GB or a time limit (25 minutes by default; a one-line `judgecap.secs` file beside it sets another, 15 minutes on our faster node since the judge's build stage ends a compile at 900 s), then prints one line: PASS or FAIL, wall time, peak
   memory. It needs no systemd or cgroup, so it works inside the sandbox. Written after a local compile killed for
   memory at 13.3 GB printed no error, was taken for a pass, and was then killed by the judge twice. A `lake` or
   `lean` command first takes the VM's Lean lock (the same one `heavy` takes): five slots each compiling at the
@@ -229,7 +229,7 @@ The loop is described in the sandbox quickstart (section 2.5). The parts that ar
   prints HEAVY BUSY and exits 75 without running anything.
 - **hades (watchdog).** A service on each VM, outside every session's sandbox: every 5 s it stops any Lean compile
   in a session's scope whose OWN memory (anonymous pages, not files mapped from disk) passes 8 GB or that runs past
-  25 minutes (the judge would kill it too), and writes one line to
+  25 minutes, or 15 on the faster node (`HADES_SECS`; the judge's build stage ends a compile at 900 s), and writes one line to
   `WATCHDOG` in the task's folder saying what it stopped and why. The stop itself wakes the session, whose command
   returns; the prompt tells it to read the note first and never rerun the same file. It never touches the hub, the
   lease or the session.
